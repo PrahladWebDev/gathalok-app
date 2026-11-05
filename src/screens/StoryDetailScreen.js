@@ -15,6 +15,11 @@ import ErrorState from '../components/ErrorState';
 import ActionSheet from '../components/ActionSheet';
 import IconButton from '../components/IconButton';
 import ListenBar from '../components/ListenBar';
+<<<<<<< HEAD
+=======
+import StoryContent from '../components/StoryContent';
+import { stripStoryMarkup } from '../utils/storyFormat';
+>>>>>>> 7a8596c (added text editor)
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -506,14 +511,18 @@ export default function StoryDetailScreen({ route, navigation }) {
           <ListenBar
             title={story.title}
             parts={[
+<<<<<<< HEAD
               story.fullStory,
+=======
+              stripStoryMarkup(story.fullStory),
+>>>>>>> 7a8596c (added text editor)
               story.origin ? `Historical origin.\n\n${story.origin}` : '',
               story.significance ? `Cultural significance.\n\n${story.significance}` : '',
             ]}
           />
 
           <Text style={[theme.typography.h2, { marginTop: 24, marginBottom: 8 }]}>The Story</Text>
-          <ReadingText text={story.fullStory} />
+          <StoryContent text={story.fullStory} />
 
           {story.origin ? (
             <>

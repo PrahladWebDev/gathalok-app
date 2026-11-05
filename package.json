@@ -21,14 +21,18 @@
     "@react-navigation/native-stack": "^6.11.0",
     "axios": "^1.7.7",
     "babel-preset-expo": "~57.0.0",
-    "expo": "^57.0.0",
+    "expo": "~57.0.31",
     "expo-font": "~57.0.4",
     "expo-haptics": "~57.0.3",
     "expo-image": "~57.0.5",
-    "expo-image-picker": "~57.0.17",
+    "expo-image-picker": "~57.0.20",
     "expo-linear-gradient": "~57.0.2",
+<<<<<<< HEAD
     "expo-speech": "~57.0.3",
     "expo-splash-screen": "~57.0.9",
+=======
+    "expo-splash-screen": "~57.0.10",
+>>>>>>> 7a8596c (added text editor)
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-native": "0.86.3",

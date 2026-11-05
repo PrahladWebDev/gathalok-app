@@ -6,6 +6,8 @@ import Screen from '../components/Screen';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import StoryEditor from '../components/StoryEditor';
+import { stripStoryMarkup } from '../utils/storyFormat';
 import PillBadge from '../components/PillBadge';
 import { DetailSkeleton } from '../components/Skeleton';
 import { useTheme } from '../context/ThemeContext';
@@ -106,7 +108,7 @@ export default function ContributeScreen({ navigation, route }) {
 
   const canProceed = () => {
     if (step === 0) return !!form.title && !!form.country && !!form.category;
-    if (step === 1) return !!form.shortDescription && form.fullStory.length >= 100;
+    if (step === 1) return !!form.shortDescription && stripStoryMarkup(form.fullStory).length >= 100;
     return true;
   };
 
@@ -209,8 +211,10 @@ export default function ContributeScreen({ navigation, route }) {
           <TextArea label="Short Description * (max 400 chars — appears on cards)" value={form.shortDescription}
             onChangeText={(v) => set('shortDescription')(v.slice(0, 400))} rows={3} maxLength={400}
             placeholder="A compelling one-paragraph summary…" />
-          <TextArea label="Full Story * (min 100 chars)" value={form.fullStory} onChangeText={set('fullStory')} rows={12}
-            placeholder="Write the complete legend here. Include dialogue, historical context, the supernatural elements, and why it matters…" />
+          <Text style={[theme.typography.label, { marginBottom: 6 }]}>Full Story * (min 100 chars)</Text>
+          <View style={{ marginBottom: 16 }}>
+            <StoryEditor value={form.fullStory} onChange={set('fullStory')} />
+          </View>
           <TextArea label="Historical Origin" value={form.origin} onChangeText={set('origin')} rows={3}
             placeholder="When and where did this legend originate?" />
           <TextArea label="Cultural Significance" value={form.significance} onChangeText={set('significance')} rows={3}
@@ -248,7 +252,7 @@ export default function ContributeScreen({ navigation, route }) {
         <Card style={{ marginBottom: 16 }}>
           <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Title</Text><Text style={theme.typography.h4}>{form.title || '—'}</Text></View>
           <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Country</Text><Text style={theme.typography.body}>{form.country || '—'}</Text></View>
-          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Story Length</Text><Text style={theme.typography.body}>{form.fullStory.length} characters</Text></View>
+          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Story Length</Text><Text style={theme.typography.body}>{stripStoryMarkup(form.fullStory).length} characters</Text></View>
           <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Cover Image</Text><Text style={theme.typography.body}>{form.coverImage ? '✅ Uploaded' : '⚠ None (optional)'}</Text></View>
           <View style={[styles.reviewRow, { borderBottomWidth: 0 }]}><Text style={theme.typography.bodyMuted}>Tags</Text><Text style={theme.typography.body}>{form.tags || 'None'}</Text></View>
 
