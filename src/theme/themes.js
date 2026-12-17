@@ -42,21 +42,22 @@ function makeShadow(shadowColor) {
 
 // Real drop shadows + a colored accent glow (for primary buttons), matching
 // the web's --shadow-md / --shadow-gold. Only used by 'elevated' themes.
-function makeElevatedShadow(colors) {
+function makeElevatedShadow(colors, mode) {
+  const soft = mode === 'light' ? 0.35 : 1;      // black shadows look dirty on paper
   return {
     card: {
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.35,
+      shadowOpacity: 0.35 * soft,
       shadowRadius: 16,
-      elevation: 8,
+      elevation: mode === 'light' ? 2 : 8,
     },
     subtle: {
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.25,
+      shadowOpacity: 0.25 * soft,
       shadowRadius: 8,
-      elevation: 4,
+      elevation: mode === 'light' ? 1 : 4,
     },
     glow: {
       shadowColor: colors.accent,
@@ -116,6 +117,21 @@ const layout = {
 // Standard extra touch area for icon-only buttons (44px targets).
 const hitSlop = { top: 10, bottom: 10, left: 10, right: 10 };
 
+// Colours used inside stories. Writers choose them by name ("gold", "sky"…), and
+// each theme shows a shade that is easy to read. Same values as the website.
+const INK = {
+  dark: {
+    tones: { gold: '#E3BC66', crimson: '#F28B8B', saffron: '#F2A65A', forest: '#85D3A0', sky: '#8EC3F2', violet: '#C3A4F7', grey: '#A9A1BD' },
+    marks: { gold: 'rgba(212,168,75,0.34)', rose: 'rgba(226,92,120,0.36)', green: 'rgba(82,178,118,0.34)', blue: 'rgba(82,148,222,0.36)' },
+    line: 'rgba(255,255,255,0.22)',
+  },
+  light: {
+    tones: { gold: '#7A5408', crimson: '#A01C1C', saffron: '#A04700', forest: '#1D6B3C', sky: '#1A5A96', violet: '#6436B0', grey: '#665D78' },
+    marks: { gold: '#FBE08A', rose: '#F8C3CF', green: '#BFE8CB', blue: '#BEDCF8' },
+    line: 'rgba(40,30,10,0.26)',
+  },
+};
+
 function build(id, name, mode, colors, extra = {}) {
   const uiStyle = extra.uiStyle || 'outline';
   const elevated = uiStyle === 'elevated';
@@ -130,9 +146,10 @@ function build(id, name, mode, colors, extra = {}) {
     spacing,
     layout,
     hitSlop,
-    shadow: elevated ? makeElevatedShadow(colors) : makeShadow(mode === 'dark' ? '#000000' : colors.text),
+    shadow: elevated ? makeElevatedShadow(colors, mode) : makeShadow(mode === 'dark' ? '#000000' : colors.text),
     typography: makeTypography(colors, extra.fonts),
     gradient: extra.gradient || [colors.accent, colors.accent],
+    ink: { read: colors.text, heading: colors.accent, quote: colors.textMuted, ...INK[mode], ...extra.ink },
   };
 }
 
@@ -361,13 +378,13 @@ const gathalok = build('gathalok', 'GathaLok Gold', 'dark', {
   border: 'rgba(183, 140, 62, 0.3)',
   text: '#F0EAD6',
   textMuted: '#C8C0A8',
-  textFaint: '#7A7090',
+  textFaint: '#9A90B4',
   accent: '#B78C3E',
   accentSoft: 'rgba(183, 140, 62, 0.15)',
   success: '#6FBF8B',
   successSoft: 'rgba(111, 191, 139, 0.15)',
-  danger: '#A52020',
-  dangerSoft: 'rgba(165, 32, 32, 0.15)',
+  danger: '#F08080',          // pale enough to read on the dark background
+  dangerSoft: 'rgba(240, 128, 128, 0.16)',
   info: '#D4660A',
   infoSoft: 'rgba(212, 102, 10, 0.15)',
   black: '#000000',
@@ -375,6 +392,7 @@ const gathalok = build('gathalok', 'GathaLok Gold', 'dark', {
 }, {
   gradient: ['#E8C97A', '#B78C3E'],
   uiStyle: 'elevated',
+  ink: { read: '#DAD3C0', heading: '#E3BC66', quote: '#E5D4A6' },
   fonts: {
     display: 'Cinzel_700Bold',
     h2: 'Cinzel_600SemiBold',
@@ -385,8 +403,36 @@ const gathalok = build('gathalok', 'GathaLok Gold', 'dark', {
   },
 });
 
+// The website's light theme: an old manuscript. The night ink becomes the
+// writing, on aged paper, with crimson headings. Made for long reading.
+const gathalokPaper = build('gathalokPaper', 'Old Paper', 'light', {
+  bg: '#F0EBDC',
+  surface: '#FBF8F0',
+  surfaceAlt: '#E4DBC3',
+  border: 'rgba(92, 66, 20, 0.3)',
+  text: '#1E1736',
+  textMuted: '#4C4264',
+  textFaint: '#665D78',
+  accent: '#8A6113',
+  accentSoft: 'rgba(138, 97, 19, 0.13)',
+  success: '#1C6B2C',
+  successSoft: 'rgba(28, 107, 44, 0.13)',
+  danger: '#A31919',
+  dangerSoft: 'rgba(163, 25, 25, 0.11)',
+  info: '#8F4A00',
+  infoSoft: 'rgba(143, 74, 0, 0.13)',
+  black: '#000000',
+  onAccent: '#FFFFFF',
+}, {
+  gradient: ['#9A6E1A', '#7A540D'],
+  uiStyle: 'elevated',
+  ink: { read: '#2A2340', heading: '#6B1414', quote: '#5C3F0A' },
+  fonts: { uppercaseUI: true },
+});
+
 export const themes = {
   gathalok,
+  gathalokPaper,
   creamInk,
   warmLight,
   midnight,
@@ -404,3 +450,7 @@ export const themeList = Object.values(themes).map((t) => ({
 }));
 
 export const DEFAULT_THEME_ID = 'gathalok';
+
+// What the sun / moon button switches to when no other theme was used before.
+export const DEFAULT_LIGHT_ID = 'gathalokPaper';
+export const DEFAULT_DARK_ID = 'gathalok';

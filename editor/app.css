@@ -1,0 +1,16 @@
+/* Only what differs from the website: the editor fills the screen and its tools sit just above the keyboard. */
+:root { --font-display: Georgia, 'Noto Serif', serif; --font-body: Georgia, 'Noto Serif', serif; --font-ui: -apple-system, Roboto, 'Noto Sans', sans-serif; --nav-h: 0px; }
+html, body, #root { height: 100%; } body { background: var(--paper); overflow: hidden; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; min-height: 0; transition: none; }
+.se { height: 100%; display: flex; flex-direction: column; border: 0; border-radius: 0; }
+.se-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.se .se-bar, .se .se-bar:has(.se-pop) { order: 2; position: static; flex: none; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-radius: 0; border: 0; border-top: 1px solid var(--border-2); padding: 5px 4px; } .se-bar::-webkit-scrollbar { display: none; }
+.se-group { flex: none; } .se-group--end { margin-left: 0; } .se-tool { min-width: 42px; height: 42px; } .se-style { height: 40px; font-size: 16px; } .se-foot, .se-tool[aria-label='Full screen'], .se-bubble { display: none; }
+.se .se-pop { position: fixed; left: 10px; right: 10px; top: auto; bottom: 62px; } .se-swatches { grid-template-columns: repeat(4, 1fr); } .se-swatch { height: 46px; } .se-ask { width: 100%; } .se-ask input { font-size: 16px; }
+.se-table { flex: none; flex-basis: auto; flex-wrap: nowrap; padding: 0 7px; margin: 0; border: 0; order: -1; } .se-table button { white-space: nowrap; height: 38px; }
+.se-sheet { min-height: 100%; } .se-area { min-height: 100%; padding: 1.25rem 1.15rem 45vh; font-size: 1.0625rem; -webkit-user-select: text; user-select: text; }
+.se-gap__menu { flex-wrap: wrap; width: 250px; justify-content: center; } .se-gap__plus { width: 34px; height: 34px; top: -17px; margin-left: -17px; }
+/* the buttons of a chosen picture */
+.se .se-fig .se-img__bar { position: fixed; left: 50%; right: auto; bottom: 62px; transform: translateX(-50%); z-index: 25; } .se-img__caption { font-size: 16px; }
+.se-fig[data-align=left] .se-img, .se-fig[data-align=right] .se-img { min-width: 0; }
+.se .se-fig[data-align=left] { margin-top: 1.2em; } .se .se-fig[data-align=right] { margin-top: 1.2em; } .se .se-fig[data-align=left] + *, .se .se-fig[data-align=right] + * { margin-top: 0.9em !important; }
+.se .se-img__caption { font-size: 14px; } .se .se-style--size { width: 104px; }

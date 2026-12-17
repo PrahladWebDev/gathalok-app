@@ -167,6 +167,12 @@ export default function SettingsScreen({ navigation }) {
       <Text style={[theme.typography.h2, { marginBottom: 2 }]}>Appearance</Text>
       <Text style={[theme.typography.bodyMuted, { marginBottom: 14 }]}>Pick a look. It applies everywhere, instantly.</Text>
       <Card style={{ marginBottom: 28 }}>
+        <View style={{ flexDirection: 'row', marginBottom: 18 }}>
+          {[['light', 'Light', 'sunny-outline'], ['dark', 'Dark', 'moon-outline']].map(([mode, label, icon], i) => (
+            <Button key={mode} title={label} icon={icon} size="sm" variant={theme.mode === mode ? 'primary' : 'outline'} style={{ flex: 1, marginLeft: i ? 10 : 0 }}
+              onPress={() => { if (theme.mode !== mode) { haptic.select?.(); theme.toggleMode(); } }} />
+          ))}
+        </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }} accessibilityRole="radiogroup">
           {theme.themeList.map((option) => (
             <ThemeSwatch

@@ -1,290 +1,353 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, ScrollView, AppState } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import Screen from '../components/Screen';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Input from '../components/Input';
-import StoryEditor from '../components/StoryEditor';
-import { stripStoryMarkup } from '../utils/storyFormat';
-import PillBadge from '../components/PillBadge';
+import IconButton from '../components/IconButton';
+import StoryContent from '../components/StoryContent';
+import ErrorState from '../components/ErrorState';
 import { DetailSkeleton } from '../components/Skeleton';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { haptic } from '../utils/haptics';
+import { storyBlocks, blocksToWords, countWords, readingMinutes } from '../utils/storyHtml';
+import { loadKept, keep, dropKept } from '../utils/storyDraft';
+import { openWriter } from '../editor/session';
 import api from '../api/client';
-import { CATEGORIES } from '../data/categories';
+import { CATEGORIES, getCategory } from '../data/categories';
 import { COUNTRIES } from '../data/countries';
 
-const STEPS = ['Basics', 'The Story', 'Media & Tags', 'Review'];
-const EMPTY_FORM = {
-  title: '', alternativeNames: '', country: '', category: '',
-  shortDescription: '', fullStory: '', origin: '', significance: '',
-  coverImage: null, tags: '', references: '',
+const STEPS = ['About', 'Write', 'Details', 'Check'];
+const MIN = 100;
+const MAX_FILE = 15 * 1024 * 1024;
+const PARTS = { title: 'title', shortDescription: 'short description', country: 'country', alternativeNames: 'other names', category: 'category', tags: 'tags', origin: 'where it comes from', significance: 'why it matters', references: 'sources' };
+const EMPTY = {
+  title: '', alternativeNames: '', country: '', category: '', shortDescription: '',
+  storyHtml: '', fullStory: '', origin: '', significance: '', coverImage: null, tags: '', references: '',
 };
+const list = (t, sep) => (t || '').split(sep).map((s) => s.trim()).filter(Boolean);
+const same = (a, b) => JSON.stringify({ ...EMPTY, ...a }) === JSON.stringify({ ...EMPTY, ...b });
+const stepOf = (name) => (name === 'story' ? 1 : 0);
 
-function TextArea({ label, hint, value, onChangeText, placeholder, rows = 4, maxLength }) {
+const formOf = (s) => ({
+  title: s.title || '', alternativeNames: (s.alternativeNames || []).join(', '), country: s.country || '', category: s.category || '',
+  shortDescription: s.shortDescription || '', storyHtml: s.storyHtml || '', fullStory: s.fullStory || '', origin: s.origin || '', significance: s.significance || '',
+  coverImage: s.coverImage?.url ? s.coverImage : null, tags: (s.tags || []).join(', '),
+  references: (s.references || []).map((r) => (typeof r === 'string' ? r : [...new Set([r.title, r.url])].filter(Boolean).join(' '))).filter(Boolean).join('\n'),
+});
+
+function Problem({ text }) {
   const theme = useTheme();
-  return (
-    <View style={{ marginBottom: 16 }}>
-      <Text style={[theme.typography.label, { marginBottom: 6 }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.textFaint}
-        multiline
-        numberOfLines={rows}
-        maxLength={maxLength}
-        style={{
-          borderWidth: theme.border.width, borderColor: theme.colors.border, borderRadius: theme.radius.md,
-          padding: 12, minHeight: rows * 20, textAlignVertical: 'top', color: theme.colors.text,
-          fontSize: 15, backgroundColor: theme.colors.surface,
-        }}
-      />
-      <Text style={[theme.typography.small, { marginTop: 4, textAlign: 'right' }]}>
-        {hint || `${value.length}${maxLength ? `/${maxLength}` : ' characters'}`}
-      </Text>
-    </View>
-  );
+  return text ? <Text accessibilityLiveRegion="polite" style={[theme.typography.caption, { color: theme.colors.danger, marginTop: 4, marginBottom: 6, fontSize: 13 }]}>{text}</Text> : null;
 }
 
-// Used for both a new submission (no storyId) and editing an existing one
-// (storyId + initialStory passed in from ContributionsScreen).
+// Used for a new story (no id) and for changing one (id comes from My Contributions).
 export default function ContributeScreen({ navigation, route }) {
   const theme = useTheme();
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const storyId = route.params?.id || null;
+  const isAdmin = user?.role === 'admin';
 
   const [step, setStep] = useState(0);
-  const goToStep = (s) => { haptic.select(); setStep(s); };
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadingStory, setLoadingStory] = useState(!!storyId);
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [saving, setSaving] = useState('');
+  const [state, setState] = useState('loading');        // loading | ready | error
+  const [found, setFound] = useState(null);             // unsent work from last time
+  const [incoming, setIncoming] = useState(null);       // a file waiting for a yes, because the form is not empty
+  const [filled, setFilled] = useState(null);
+  const [keptAt, setKeptAt] = useState(null);
+  const page = useRef(null); const touched = useRef(false); const latest = useRef(form); latest.current = form;
 
-  useEffect(() => {
-    if (!storyId) return;
-    api.get(`/stories/id/${storyId}`)
-      .then(({ data }) => {
-        const s = data.data;
-        setForm({
-          title: s.title || '', alternativeNames: (s.alternativeNames || []).join(', '),
-          country: s.country || '', category: s.category || '',
-          shortDescription: s.shortDescription || '', fullStory: s.fullStory || '',
-          origin: s.origin || '', significance: s.significance || '',
-          coverImage: s.coverImage || null,
-          tags: (s.tags || []).join(', '), references: (s.references || []).map((r) => (typeof r === 'string' ? r : (r.title || r.url || ''))).filter(Boolean).join('\n'),
-        });
-      })
-      .catch(() => toast('Could not load this story for editing.', 'error'))
-      .finally(() => setLoadingStory(false));
-  }, [storyId]);
+  const load = useCallback(async () => {
+    setState('loading');
+    let start = EMPTY;
+    if (storyId) { try { start = formOf((await api.get(`/stories/id/${storyId}`)).data.data); } catch { setState('error'); return; } }
+    setForm(start); touched.current = false;
+    const kept = user ? await loadKept(user._id, storyId) : null;
+    if (kept?.form && !same(kept.form, start)) setFound(kept);
+    setState('ready');
+  }, [storyId, user?._id]); // eslint-disable-line
+  useEffect(() => { load(); }, [load]);
 
-  const set = (key) => (val) => setForm((p) => ({ ...p, [key]: val }));
+  const set = useCallback((patch) => {
+    touched.current = true; setForm((p) => ({ ...p, ...patch }));
+    setErrors((e) => { const n = { ...e }; Object.keys(patch).forEach((k) => delete n[k === 'storyHtml' ? 'story' : k]); return n; });
+  }, []);
 
-  const pickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { toast('Photo library access is needed to upload a cover.', 'error'); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8 });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    setUploadingImage(true);
-    try {
-      const fd = new FormData();
-      fd.append('image', { uri: asset.uri, name: 'cover.jpg', type: 'image/jpeg' });
-      const { data } = await api.post('/upload/story-image', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setForm((p) => ({ ...p, coverImage: data.data }));
-    } catch (err) {
-      haptic.error();
-      toast('Image upload failed.', 'error');
-    } finally {
-      setUploadingImage(false);
-    }
+  /* ─── Keeping unsent work ──────────────────────────────── */
+  const keepNow = useCallback(() => { if (touched.current && user && !found) { keep(user._id, storyId, latest.current); setKeptAt(new Date()); } }, [user, storyId, found]);
+  useEffect(() => { const t = setTimeout(keepNow, 1200); return () => clearTimeout(t); }, [form, keepNow]);
+  const keepRef = useRef(keepNow); keepRef.current = keepNow;
+  useEffect(() => { const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') keepRef.current(); }); return () => { sub.remove(); keepRef.current(); }; }, []);
+
+  const blocks = useMemo(() => storyBlocks(form), [form.storyHtml, form.fullStory]); // eslint-disable-line
+  const words = useMemo(() => blocksToWords(blocks), [blocks]);
+  const firstPicture = blocks.find((b) => b.type === 'img')?.url;
+
+  /* ─── Steps ────────────────────────────────────────────── */
+  const check = () => {
+    const e = {};
+    if (!form.title.trim()) e.title = 'Give your tale a title.'; else if (form.title.trim().length > 150) e.title = 'Keep the title under 150 letters.';
+    if (!form.shortDescription.trim()) e.shortDescription = 'Write a short description. It shows on the story card.';
+    if (!form.country) e.country = 'Choose the country this tale comes from.';
+    if (!form.category) e.category = 'Choose a category.';
+    if (words.length < MIN) e.story = words.length ? `Your story needs ${MIN - words.length} more letters.` : 'Write your story first.';
+    return e;
+  };
+  const toTop = () => setTimeout(() => page.current?.scrollTo({ y: 0, animated: true }), 40);
+  const show = (e) => { haptic.error(); setErrors(e); const first = Object.keys(e)[0]; setStep(stepOf(first)); toast(e[first], 'error', 3500); toTop(); };
+  const goTo = (n) => {
+    if (n > step) { const here = Object.fromEntries(Object.entries(check()).filter(([k]) => stepOf(k) < n)); if (Object.keys(here).length) { show(here); return; } }
+    haptic.select(); setErrors({}); setStep(n); toTop();
   };
 
-  const canProceed = () => {
-    if (step === 0) return !!form.title && !!form.country && !!form.category;
-    if (step === 1) return !!form.shortDescription && stripStoryMarkup(form.fullStory).length >= 100;
-    return true;
-  };
-
-  const buildPayload = () => ({
-    title: form.title.trim(),
-    alternativeNames: form.alternativeNames.split(',').map((s) => s.trim()).filter(Boolean),
-    country: form.country,
-    category: form.category,
-    shortDescription: form.shortDescription.trim(),
-    fullStory: form.fullStory.trim(),
-    origin: form.origin.trim(),
-    significance: form.significance.trim(),
-    coverImage: form.coverImage,
-    tags: form.tags.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-    references: form.references.split('\n').map((s) => s.trim()).filter(Boolean),
+  /* ─── Writing and filling from a file ──────────────────── */
+  const write = (file) => openWriter(navigation, {
+    html: file ? '' : form.storyHtml, text: file ? '' : form.fullStory, title: file ? 'Your tale' : form.title, file,
+    onChange: ({ storyHtml, fullStory }) => { if (storyHtml !== latest.current.storyHtml) set({ storyHtml, fullStory }); },
+    onFilled: (m) => {
+      set({ ...EMPTY, ...m.form }); setFound(null); setErrors({}); if (m.cover) setCoverBusy(true);
+      const has = [...Object.keys(PARTS).filter((k) => m.form[k]).map((k) => PARTS[k]), ...(m.story ? ['story'] : []), ...(m.cover ? ['cover'] : [])];
+      const all = [...Object.values(PARTS), 'story', 'cover']; setFilled({ has, missing: all.filter((p) => !has.includes(p)), notes: m.notes || [] });
+    },
+    onCover: (m) => { setCoverBusy(false); if (m.image) set({ coverImage: m.image }); else setFilled((f) => f && { ...f, notes: [...f.notes, 'The cover could not be uploaded. Add it in step 3.'] }); },
   });
-
-  const handleSubmit = async (status) => {
-    setLoading(true);
+  const chooseFile = async () => {
     try {
-      const payload = { ...buildPayload(), status };
-      if (storyId) {
-        await api.put(`/stories/${storyId}`, payload);
-        toast('Story updated!');
-      } else {
-        await api.post('/stories', payload);
-        toast(status === 'draft' ? 'Saved as draft.' : 'Submitted for review!');
-      }
-      haptic.success();
-      navigation.navigate('Contributions');
-    } catch (err) {
-      haptic.error();
-      toast(err.message || 'Failed to submit.', 'error');
-    } finally {
-      setLoading(false);
-    }
+      const res = await DocumentPicker.getDocumentAsync({ type: ['text/html', 'application/xhtml+xml'], copyToCacheDirectory: true });
+      if (res.canceled) return; const f = res.assets[0];
+      if (!/\.html?$/i.test(f.name) && f.mimeType !== 'text/html') { toast('Choose an .html file.', 'error'); return; }
+      if (f.size > MAX_FILE) { toast('That file is too big. The limit is 15 MB.', 'error'); return; }
+      const text = await new File(f.uri).text();
+      if (form.title.trim() || form.shortDescription.trim() || words) setIncoming({ text, name: f.name }); else write(text);
+    } catch { toast('That file could not be opened.', 'error'); }
   };
 
-  if (loadingStory) {
+  /* ─── Cover ────────────────────────────────────────────── */
+  const pickCover = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { toast('Allow GathaLok to see your photos, then try again.', 'error', 4000); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+    if (res.canceled) return;
+    const a = res.assets[0]; setCoverBusy(true);
+    try {
+      const fd = new FormData(); fd.append('image', { uri: a.uri, name: a.fileName || 'cover.jpg', type: a.mimeType || 'image/jpeg' });
+      const { data } = await api.post('/upload/story-image', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
+      set({ coverImage: data.data });
+    } catch (err) { haptic.error(); toast(err.message || 'The cover did not upload. Try again.', 'error', 4000); }
+    setCoverBusy(false);
+  };
+
+  /* ─── Saving ───────────────────────────────────────────── */
+  const save = async (status) => {
+    if (saving) return;
+    if (coverBusy) { toast('Wait a moment. The cover is still uploading.', 'info'); return; }
+    if (status === 'draft') { if (!form.title.trim()) { show({ title: 'Give the draft a title, so you can find it later.' }); return; } } else { const e = check(); if (Object.keys(e).length) { show(e); return; } }
+    setSaving(status);
+    const payload = {
+      title: form.title.trim(), country: form.country, category: form.category || undefined, shortDescription: form.shortDescription.trim(),
+      storyHtml: form.storyHtml, fullStory: form.fullStory.trim(), origin: form.origin.trim(), significance: form.significance.trim(), coverImage: form.coverImage || { url: '', publicId: '' },
+      alternativeNames: list(form.alternativeNames, ','), tags: [...new Set(list(form.tags, ',').map((t) => t.replace(/^#/, '').toLowerCase()))],
+      references: list(form.references, '\n').map((r) => { const url = r.match(/https?:\/\/\S+/)?.[0] || ''; return { title: url ? r.replace(url, '').replace(/[\s:–-]+$/, '').trim() || url : r, url }; }),
+      status: status === 'pending' && isAdmin ? 'approved' : status,
+    };
+    // A story that was never opened in the new editor is left as it was.
+    if (!payload.storyHtml) delete payload.storyHtml;
+    try {
+      if (storyId) await api.put(`/stories/${storyId}`, payload, { timeout: 60000 }); else await api.post('/stories', payload, { timeout: 60000 });
+      touched.current = false; dropKept(user._id, storyId); haptic.success();
+      toast(status === 'draft' ? 'Draft saved.' : isAdmin ? 'Published!' : 'Sent for review!');
+      navigation.navigate('Contributions');
+    } catch (err) { haptic.error(); toast(err.message || 'Could not save. Try again.', 'error', 5000); setSaving(''); }
+  };
+
+  if (state !== 'ready') {
     return (
-      <Screen title="Edit Story" scroll>
-        <DetailSkeleton />
-      </Screen>
+      <View style={{ flex: 1, backgroundColor: theme.colors.bg, paddingTop: insets.top + 16, paddingHorizontal: theme.layout.screenPadding, justifyContent: state === 'error' ? 'center' : 'flex-start' }}>
+        {state === 'error' ? <ErrorState title="This story did not open" message="Check your internet and try again." onRetry={load} /> : <DetailSkeleton />}
+      </View>
     );
   }
 
+  const category = getCategory(form.category);
+  const country = COUNTRIES.find((c) => c.name === form.country);
+  const bottom = theme.layout.tabBarInset - 18;
+  const chip = (on) => [styles.chip, { borderColor: on ? theme.colors.accent : theme.ink.line, backgroundColor: on ? theme.colors.accent : 'transparent' }];
+  const small = [theme.typography.body, { fontSize: 14, lineHeight: 20 }];
+
   return (
-    <Screen title={storyId ? 'Edit Story' : 'Share Your Story'} scroll>
-      {/* Step indicator */}
-      <View style={{ flexDirection: 'row', marginBottom: 20 }}>
-        {STEPS.map((s, i) => (
-          <View key={s} style={{ flex: 1, alignItems: 'center' }}>
-            <View style={{
-              width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: i <= step ? theme.colors.accent : theme.colors.border,
-            }}>
-              <Text style={{ color: i <= step ? theme.colors.onAccent : theme.colors.textFaint, fontWeight: '700', fontSize: 12 }}>{i + 1}</Text>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+      <ScrollView ref={page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: theme.layout.screenPadding, paddingBottom: bottom + 40 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -12, marginBottom: 14 }}>
+          <IconButton name="chevron-back" label="Back" onPress={() => (step ? goTo(step - 1) : navigation.goBack())} />
+          <Text style={[theme.typography.h1, { flex: 1, fontSize: 25 }]} accessibilityRole="header" numberOfLines={1}>{storyId ? 'Change your tale' : 'Tell a tale'}</Text>
+        </View>
+
+        {found ? (
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={small}>You have work that was not sent{found.form.title ? `: “${found.form.title}”` : ''}, from {new Date(found.at).toLocaleDateString()}.</Text>
+            <View style={{ flexDirection: 'row', marginTop: 12 }}>
+              <Button title="Bring it back" size="sm" onPress={() => { setForm({ ...EMPTY, ...found.form }); touched.current = true; setFound(null); }} style={{ marginRight: 10 }} />
+              <Button title="Discard" size="sm" variant="outline" onPress={() => { dropKept(user._id, storyId); setFound(null); }} />
             </View>
-            <Text style={[theme.typography.small, { marginTop: 4, textAlign: 'center' }]}>{s}</Text>
-          </View>
-        ))}
-      </View>
-
-      {step === 0 && (
-        <Card style={{ marginBottom: 16 }}>
-          <Input label="Story Title *" value={form.title} onChangeText={set('title')} placeholder="e.g. Bhangarh Fort, The Legend of Vetala" />
-          <Input label="Alternative / Local Names" value={form.alternativeNames} onChangeText={set('alternativeNames')} placeholder="Comma-separated" />
-
-          <Text style={[theme.typography.label, { marginBottom: 8 }]}>Country *</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
-            {COUNTRIES.map((c) => (
-              <TouchableOpacity
-                key={c.code}
-                onPress={() => set('country')(c.name)}
-                style={[styles.chip, { borderColor: theme.colors.border }, form.country === c.name && { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent }]}
-              >
-                <Text style={{ color: form.country === c.name ? theme.colors.onAccent : theme.colors.text, fontSize: 13 }}>{c.emoji} {c.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={[theme.typography.label, { marginBottom: 8 }]}>Category *</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {CATEGORIES.map((cat) => (
-              <TouchableOpacity
-                key={cat.slug}
-                onPress={() => set('category')(cat.slug)}
-                style={[styles.catOption, { borderColor: theme.colors.border }, form.category === cat.slug && { backgroundColor: cat.color, borderColor: cat.color }]}
-              >
-                <Text style={{ fontSize: 18 }}>{cat.icon}</Text>
-                <Text style={{ color: form.category === cat.slug ? '#fff' : theme.colors.text, fontSize: 11, marginTop: 4, textAlign: 'center' }} numberOfLines={2}>{cat.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Card>
-      )}
-
-      {step === 1 && (
-        <Card style={{ marginBottom: 16 }}>
-          <TextArea label="Short Description * (max 400 chars — appears on cards)" value={form.shortDescription}
-            onChangeText={(v) => set('shortDescription')(v.slice(0, 400))} rows={3} maxLength={400}
-            placeholder="A compelling one-paragraph summary…" />
-          <Text style={[theme.typography.label, { marginBottom: 6 }]}>Full Story * (min 100 chars)</Text>
-          <View style={{ marginBottom: 16 }}>
-            <StoryEditor value={form.fullStory} onChange={set('fullStory')} />
-          </View>
-          <TextArea label="Historical Origin" value={form.origin} onChangeText={set('origin')} rows={3}
-            placeholder="When and where did this legend originate?" />
-          <TextArea label="Cultural Significance" value={form.significance} onChangeText={set('significance')} rows={3}
-            placeholder="Why does this story matter to the community?" />
-        </Card>
-      )}
-
-      {step === 2 && (
-        <Card style={{ marginBottom: 16 }}>
-          <Text style={[theme.typography.label, { marginBottom: 8 }]}>Cover Image</Text>
-          {form.coverImage ? (
-            <View style={{ marginBottom: 16 }}>
-              <Image source={{ uri: form.coverImage.url }} style={{ width: '100%', height: 160, borderRadius: theme.radius.md }} contentFit="cover" />
-              <Button title="Remove" variant="outline" size="sm" onPress={() => set('coverImage')(null)} style={{ marginTop: 8 }} />
-            </View>
-          ) : (
-            <TouchableOpacity onPress={pickImage} disabled={uploadingImage} style={[styles.uploadZone, { borderColor: theme.colors.border }]}>
-              {uploadingImage ? (
-                <ActivityIndicator color={theme.colors.accent} />
-              ) : (
-                <>
-                  <Text style={{ fontSize: 26 }}>🖼</Text>
-                  <Text style={[theme.typography.body, { marginTop: 6 }]}>Tap to upload cover image</Text>
-                  <Text style={theme.typography.small}>JPG, PNG or WebP · Max 5MB</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-          <Input label="Tags (comma-separated)" value={form.tags} onChangeText={set('tags')} placeholder="ghost, fort, rajasthan, haunted" containerStyle={{ marginTop: 16 }} />
-          <TextArea label="References (one per line)" value={form.references} onChangeText={set('references')} rows={3} placeholder="Books, articles, or websites you used." />
-        </Card>
-      )}
-
-      {step === 3 && (
-        <Card style={{ marginBottom: 16 }}>
-          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Title</Text><Text style={theme.typography.h4}>{form.title || '—'}</Text></View>
-          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Country</Text><Text style={theme.typography.body}>{form.country || '—'}</Text></View>
-          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Story Length</Text><Text style={theme.typography.body}>{stripStoryMarkup(form.fullStory).length} characters</Text></View>
-          <View style={styles.reviewRow}><Text style={theme.typography.bodyMuted}>Cover Image</Text><Text style={theme.typography.body}>{form.coverImage ? '✅ Uploaded' : '⚠ None (optional)'}</Text></View>
-          <View style={[styles.reviewRow, { borderBottomWidth: 0 }]}><Text style={theme.typography.bodyMuted}>Tags</Text><Text style={theme.typography.body}>{form.tags || 'None'}</Text></View>
-
-          <View style={{ marginTop: 16, marginBottom: 6 }}>
-            <Text style={theme.typography.caption}>✦ Our team reviews new stories within 1–3 days.</Text>
-            <Text style={theme.typography.caption}>✦ You'll be notified when it's approved or needs changes.</Text>
-          </View>
-
-          <Button title="Save as Draft" variant="ghost" onPress={() => handleSubmit('draft')} loading={loading} style={{ marginTop: 10 }} />
-          <Button
-            title={loading ? 'Submitting…' : user?.role === 'admin' ? '🚀 Publish' : '🚀 Submit for Review'}
-            onPress={() => handleSubmit('pending')}
-            loading={loading}
-            disabled={!form.title || !form.country || !form.category || !form.fullStory}
-            style={{ marginTop: 10 }}
-          />
-        </Card>
-      )}
-
-      <View style={{ flexDirection: 'row', marginBottom: 24 }}>
-        {step > 0 ? <Button title="← Back" variant="ghost" onPress={() => goToStep(step - 1)} style={{ flex: 1, marginRight: 8 }} /> : null}
-        {step < STEPS.length - 1 ? (
-          <Button title="Continue →" onPress={() => goToStep(step + 1)} disabled={!canProceed()} style={{ flex: 1 }} />
+          </Card>
         ) : null}
-      </View>
-    </Screen>
+
+        <View style={{ flexDirection: 'row', marginBottom: 18 }}>
+          {STEPS.map((s, i) => (
+            <TouchableOpacity key={s} onPress={() => goTo(i)} accessibilityRole="button" accessibilityState={{ selected: i === step }} accessibilityLabel={`Step ${i + 1}, ${s}`} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: i <= step ? theme.colors.accent : theme.ink.line, backgroundColor: i === step ? theme.colors.accent : 'transparent' }}>
+                {i < step ? <Ionicons name="checkmark" size={16} color={theme.colors.accent} /> : <Text style={{ color: i === step ? theme.colors.onAccent : theme.colors.textMuted, fontWeight: '700', fontSize: 13 }}>{i + 1}</Text>}
+              </View>
+              <Text style={[theme.typography.caption, { marginTop: 5, color: i === step ? theme.colors.text : theme.colors.textMuted }]}>{s}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {step === 0 ? (
+          <>
+            {!storyId ? (
+              <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.textFaint, borderRadius: theme.radius.md, padding: 14, marginBottom: 16 }}>
+                {incoming ? (
+                  <>
+                    <Text style={small}>Replace what you have written? Everything in this form will change to what is in “{incoming.name}”.</Text>
+                    <View style={{ flexDirection: 'row', marginTop: 12 }}>
+                      <Button title="Replace it" size="sm" onPress={() => { const { text } = incoming; setIncoming(null); write(text); }} style={{ marginRight: 10 }} />
+                      <Button title="Keep mine" size="sm" variant="outline" onPress={() => setIncoming(null)} />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={small}>{filled ? `Filled from your file: ${filled.has.join(', ')}.${filled.missing.length ? ` Not in the file: ${filled.missing.join(', ')}.` : ''}` : 'Have the whole tale in one .html file? We can fill in every step for you.'}</Text>
+                    {filled?.notes.map((n) => <Problem key={n} text={n} />)}
+                    <Button title={filled ? 'Use another file' : 'Fill from file'} icon="document-text-outline" size="sm" variant="outline" onPress={chooseFile} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+                  </>
+                )}
+              </View>
+            ) : null}
+            <Card style={{ marginBottom: 16 }}>
+              <Input label="Title" value={form.title} onChangeText={(title) => set({ title })} maxLength={160} placeholder="The lady of Bhangarh fort" error={errors.title} />
+              <Input label="Short description" value={form.shortDescription} onChangeText={(shortDescription) => set({ shortDescription })} maxLength={400} multiline placeholder="One or two lines that make people want to read it" error={errors.shortDescription} helperText={`${form.shortDescription.length}/400`} />
+              <Input label="Other names (optional)" value={form.alternativeNames} onChangeText={(alternativeNames) => set({ alternativeNames })} placeholder="Separate them with commas" />
+
+              <Text style={[theme.typography.label, { marginBottom: 8 }]}>Country</Text>
+              <Problem text={errors.country} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 14 }} accessibilityRole="radiogroup">
+                {COUNTRIES.map((c) => (
+                  <TouchableOpacity key={c.code} onPress={() => set({ country: c.name })} accessibilityRole="radio" accessibilityState={{ selected: form.country === c.name }} style={chip(form.country === c.name)}>
+                    <Text style={{ color: form.country === c.name ? theme.colors.onAccent : theme.colors.text, fontSize: 14 }}>{c.emoji} {c.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={[theme.typography.label, { marginBottom: 8 }]}>Category</Text>
+              <Problem text={errors.category} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }} accessibilityRole="radiogroup">
+                {CATEGORIES.map((c) => {
+                  const on = form.category === c.slug;
+                  return (
+                    <TouchableOpacity key={c.slug} onPress={() => set({ category: c.slug })} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={c.name}
+                      style={{ width: '48.5%', flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 8, borderWidth: on ? 2 : 1, borderRadius: theme.radius.sm, borderColor: on ? theme.colors.accent : theme.ink.line, backgroundColor: on ? theme.colors.accentSoft : 'transparent' }}>
+                      <Text style={{ fontSize: 18, marginRight: 8 }}>{c.icon}</Text>
+                      <Text style={{ flex: 1, color: theme.colors.text, fontSize: 13, lineHeight: 17 }} numberOfLines={2}>{c.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </Card>
+          </>
+        ) : null}
+
+        {step === 1 ? (
+          <Card style={{ marginBottom: 16 }}>
+            <Problem text={errors.story} />
+            {blocks.length ? (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+                  <Text style={[theme.typography.caption, { flex: 1 }]}>{countWords(words).toLocaleString()} words</Text>
+                  <Button title="Open the editor" icon="create-outline" size="sm" onPress={() => write()} />
+                </View>
+                <StoryContent blocks={blocks} scale={0.95} />
+                <Button title="Open the editor" icon="create-outline" variant="outline" onPress={() => write()} style={{ marginTop: 22 }} />
+              </>
+            ) : (
+              <View style={{ alignItems: 'center', paddingVertical: 26 }}>
+                <Ionicons name="book-outline" size={44} color={theme.colors.accent} />
+                <Text style={[theme.typography.h3, { marginTop: 12 }]}>Write your tale</Text>
+                <Text style={[theme.typography.bodyMuted, { textAlign: 'center', marginTop: 6, marginBottom: 18, lineHeight: 21 }]}>Type it or paste it. Add headings, colours and lists, and put pictures between any two paragraphs.</Text>
+                <Button title="Open the editor" icon="create-outline" onPress={() => write()} />
+              </View>
+            )}
+          </Card>
+        ) : null}
+
+        {step === 2 ? (
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={[theme.typography.label, { marginBottom: 8 }]}>Cover picture</Text>
+            {form.coverImage?.url ? (
+              <View style={{ marginBottom: 18 }}>
+                <Image source={{ uri: form.coverImage.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: theme.radius.md }} contentFit="cover" />
+                <View style={{ flexDirection: 'row', marginTop: 10 }}>
+                  <Button title="Change" variant="outline" size="sm" onPress={pickCover} loading={coverBusy} style={{ marginRight: 10 }} />
+                  <Button title="Remove" variant="outline" size="sm" onPress={() => set({ coverImage: null })} />
+                </View>
+              </View>
+            ) : (
+              <View style={{ marginBottom: 18 }}>
+                <TouchableOpacity onPress={pickCover} disabled={coverBusy} accessibilityRole="button" accessibilityLabel="Choose a cover picture" style={[styles.drop, { borderColor: theme.colors.textFaint, borderRadius: theme.radius.md }]}>
+                  {coverBusy ? <ActivityIndicator color={theme.colors.accent} /> : <Ionicons name="image-outline" size={32} color={theme.colors.accent} />}
+                  <Text style={[theme.typography.body, { marginTop: 8 }]}>{coverBusy ? 'Uploading your cover' : 'Choose a cover'}</Text>
+                  <Text style={[theme.typography.caption, { marginTop: 2 }]}>A wide picture looks best.</Text>
+                </TouchableOpacity>
+                {firstPicture && !coverBusy ? <Button title="Use the first picture of the story" variant="ghost" size="sm" onPress={() => set({ coverImage: { url: firstPicture, publicId: '' } })} style={{ marginTop: 10 }} /> : null}
+              </View>
+            )}
+            <Input label="Tags (optional)" value={form.tags} onChangeText={(tags) => set({ tags })} autoCapitalize="none" placeholder="ghost, fort, rajasthan" />
+            <Input label="Where it comes from (optional)" value={form.origin} onChangeText={(origin) => set({ origin })} multiline placeholder="When and where was it first told?" />
+            <Input label="Why it matters (optional)" value={form.significance} onChangeText={(significance) => set({ significance })} multiline placeholder="What does this tale mean to the people who tell it?" />
+            <Input label="Sources (optional)" value={form.references} onChangeText={(references) => set({ references })} multiline placeholder="Books, articles or links. One on each line." />
+          </Card>
+        ) : null}
+
+        {step === 3 ? (
+          <>
+            <Text style={[theme.typography.bodyMuted, { marginBottom: 10 }]}>This is how readers will see it.</Text>
+            <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
+              {form.coverImage?.url ? <Image source={{ uri: form.coverImage.url }} style={{ width: '100%', aspectRatio: 16 / 9 }} contentFit="cover" /> : null}
+              <View style={{ padding: 16 }}>
+                <Text style={[theme.typography.caption, { lineHeight: 18 }]}>{[country && `${country.emoji} ${country.name}`, category?.name, `${readingMinutes(words)} min read`].filter(Boolean).join(', ')}</Text>
+                <Text style={[theme.typography.h1, { marginTop: 8 }]}>{form.title}</Text>
+                <Text style={[theme.typography.bodyMuted, { marginTop: 8, marginBottom: 20, fontSize: 15, lineHeight: 22 }]}>{form.shortDescription}</Text>
+                <StoryContent blocks={blocks} />
+              </View>
+            </Card>
+            {!isAdmin ? <Text style={[theme.typography.caption, { marginBottom: 14, lineHeight: 18 }]}>We read every new story before it goes live. You will get a message when it is approved or needs a change.</Text> : null}
+          </>
+        ) : null}
+
+        <View style={{ flexDirection: 'row' }}>
+          <Button title="Save draft" variant="outline" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} style={{ flex: 1, marginRight: 10 }} />
+          {step < 3 ? <Button title="Next" onPress={() => goTo(step + 1)} style={{ flex: 1 }} />
+            : <Button title={isAdmin ? 'Publish' : 'Send for review'} onPress={() => save('pending')} loading={saving === 'pending'} disabled={!!saving} style={{ flex: 1.3 }} />}
+        </View>
+        {keptAt ? <Text style={[theme.typography.caption, { textAlign: 'center', marginTop: 12 }]}>Kept on this phone at {keptAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text> : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, marginRight: 8, marginBottom: 8 },
-  catOption: { width: '31%', marginRight: '3.5%', marginBottom: 10, borderWidth: 1, borderRadius: 12, alignItems: 'center', paddingVertical: 12 },
-  uploadZone: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingVertical: 30 },
-  reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(128,128,128,0.25)' },
+  chip: { paddingHorizontal: 12, minHeight: 38, justifyContent: 'center', borderRadius: 20, borderWidth: 1, marginRight: 8, marginBottom: 8 },
+  drop: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', paddingVertical: 28 },
 });

@@ -32,7 +32,7 @@ export function ToastProvider({ children }) {
   }, [y, hide]);
 
   const bg = toast?.type === 'error' ? theme.colors.danger : toast?.type === 'info' ? theme.colors.info : theme.colors.accent;
-  const fg = toast?.type === 'success' ? theme.colors.onAccent : '#FFFFFF';
+  const fg = toast?.type === 'success' ? theme.colors.onAccent : toast?.type === 'error' && theme.mode === 'dark' ? theme.colors.bg : '#FFFFFF';
 
   return (
     <ToastContext.Provider value={show}>
@@ -55,7 +55,7 @@ export function ToastProvider({ children }) {
           ]}
         >
           <Ionicons name={ICONS[toast.type]} size={20} color={fg} />
-          <Text style={[theme.typography.body, { color: fg, marginLeft: 10, fontWeight: '600', flex: 1 }]} numberOfLines={2}>
+          <Text style={[theme.typography.body, { color: fg, marginLeft: 10, fontWeight: '600', flex: 1 }]} numberOfLines={3}>
             {toast.message}
           </Text>
         </Animated.View>

@@ -104,6 +104,19 @@ OTA update. Expo Go will show the poster overlay but not the launcher icon.
   `src/navigation/AppNavigator.js` use a placeholder domain (`gathalok.prahladsingh.in`) —
   confirm that's your real web frontend URL (not the `api.` one) and update if not.
 
+## Writing and reading stories
+
+- **Editor:** `StoryWriterScreen` shows the website's own editor in a web view, so a tale has the
+  same format on the phone and on the website. The page is inside the app
+  (`src/editor/editorHtml.js`). When the website's editor changes, make it again with
+  `node editor/build.mjs ../gathalok/frontend`.
+- **Two forms of a story:** `storyHtml` is the rich text. `fullStory` is the simple text that older
+  stories and older versions of the app use. `src/utils/storyHtml.js` reads both.
+- **Light and dark:** the sun / moon button switches between the last light and the last dark theme.
+  "Old Paper" is the website's light theme.
+- `react-native-webview`, `expo-document-picker` and `expo-file-system` are native. Expo Go has them,
+  but an installed app needs a new build.
+
 ## Not implemented
 
 Nothing deliberately deferred remains — Admin Dashboard and deep linking (the two open items

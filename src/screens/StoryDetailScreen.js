@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Share, Linking, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Share, Linking, Alert, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,10 @@ import ActionSheet from '../components/ActionSheet';
 import IconButton from '../components/IconButton';
 import ListenBar from '../components/ListenBar';
 import StoryContent from '../components/StoryContent';
-import { stripStoryMarkup } from '../utils/storyFormat';
+import ReadingTools from '../components/ReadingTools';
+import PictureZoom from '../components/PictureZoom';
+import useTextSize from '../hooks/useTextSize';
+import { storyBlocks, blocksToWords, readingMinutes } from '../utils/storyHtml';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -34,7 +37,7 @@ const REPORT_REASONS = [
   { value: 'other', label: 'Other', icon: 'ellipsis-horizontal-outline' },
 ];
 
-function ReadingText({ text, style }) {
+function ReadingText({ text, style, scale = 1 }) {
   const theme = useTheme();
   if (!text) return null;
   // Source content often has a line break after nearly every sentence.
@@ -50,7 +53,7 @@ function ReadingText({ text, style }) {
   return (
     <>
       {paragraphs.map((p, i) => (
-        <Text key={i} style={[theme.typography.body, { fontSize: 16, lineHeight: 27 }, style, i > 0 && { marginTop: 14 }]}>{p}</Text>
+        <Text key={i} style={[theme.typography.body, { fontSize: 16 * scale, lineHeight: 26 * scale }, style, i > 0 && { marginTop: 14 }]}>{p}</Text>
       ))}
     </>
   );
@@ -268,6 +271,20 @@ export default function StoryDetailScreen({ route, navigation }) {
   const [related, setRelated] = useState([]);
   const [reportTarget, setReportTarget] = useState(null); // { id, type } | null
   const [reportLoading, setReportLoading] = useState(false);
+  const [zoom, setZoom] = useState(null);
+
+  // Reading: text size, the line at the top that shows how far you are, and the parts
+  const size = useTextSize();
+  const blocks = useMemo(() => (story ? storyBlocks(story) : []), [story]);
+  const words = useMemo(() => blocksToWords(blocks), [blocks]);
+  const parts = useMemo(() => blocks.filter((b) => b.type === 'h' && b.level === 1).map((b) => b.text), [blocks]);
+  const page = useRef(null); const bodyY = useRef(0); const tale = useRef({ y: 0, h: 1 }); const partY = useRef({}); const screenH = useRef(1);
+  const progress = useRef(new Animated.Value(0)).current;
+  const onScroll = (e) => {
+    const top = bodyY.current + tale.current.y; const end = top + tale.current.h - screenH.current * 0.75; const y = e.nativeEvent.contentOffset.y;
+    progress.setValue(Math.min(1, Math.max(0, (y - top + screenH.current * 0.25) / Math.max(1, end - top + screenH.current * 0.25))));
+  };
+  const goToPart = (i) => page.current?.scrollTo({ y: Math.max(0, bodyY.current + tale.current.y + (partY.current[i] || 0) - insets.top - 16), animated: true });
 
   const requireAuth = useCallback(() => {
     if (user) return true;
@@ -419,23 +436,26 @@ export default function StoryDetailScreen({ route, navigation }) {
   }
 
   const category = getCategory(story.category);
+  const overPicture = { backgroundColor: theme.colors.surface };     // solid, so the buttons can be seen on any cover
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={page} onScroll={onScroll} scrollEventThrottle={32} onLayout={(e) => { screenH.current = e.nativeEvent.layout.height; }} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {story.coverImage?.url ? (
-          <Image source={{ uri: story.coverImage.url }} style={{ width: '100%', height: 260 }} contentFit="cover" />
-        ) : null}
+          <TouchableOpacity activeOpacity={0.95} onPress={() => setZoom({ url: story.coverImage.url, caption: story.title })} accessibilityRole="imagebutton" accessibilityLabel="Open the cover picture">
+            <Image source={{ uri: story.coverImage.url }} style={{ width: '100%', height: 270 }} contentFit="cover" transition={150} />
+          </TouchableOpacity>
+        ) : <View style={{ height: insets.top + 56 }} />}
 
-        <View style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
-          <IconButton name="chevron-back" label="Back" variant="soft" onPress={() => navigation.goBack()} />
+        <View style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
+          <IconButton name="chevron-back" label="Back" variant="soft" style={overPicture} onPress={() => navigation.goBack()} />
           <View style={{ flexDirection: 'row' }}>
-            <IconButton name="share-outline" label="Share" variant="soft" onPress={handleShare} style={{ marginRight: 8 }} />
-            <IconButton name={bookmarked ? 'bookmark' : 'bookmark-outline'} label="Bookmark" variant="soft" onPress={handleBookmark} />
+            <IconButton name="share-outline" label="Share" variant="soft" onPress={handleShare} style={[overPicture, { marginRight: 8 }]} />
+            <IconButton name={bookmarked ? 'bookmark' : 'bookmark-outline'} label={bookmarked ? 'Remove bookmark' : 'Bookmark'} variant="soft" style={overPicture} onPress={handleBookmark} />
           </View>
         </View>
 
-        <View style={{ padding: theme.layout.screenPadding }}>
+        <View style={{ padding: theme.layout.screenPadding }} onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>
           <View style={{ flexDirection: 'row', marginBottom: 10 }}>
             {category ? <PillBadge label={`${category.icon} ${category.name}`} tone="accent" style={{ marginRight: 8 }} /> : null}
             {story.isFeatured ? <PillBadge label="⭐ Featured" /> : null}
@@ -508,26 +528,29 @@ export default function StoryDetailScreen({ route, navigation }) {
           <ListenBar
             title={story.title}
             parts={[
-              stripStoryMarkup(story.fullStory),
-              story.origin ? `Historical origin.\n\n${story.origin}` : '',
-              story.significance ? `Cultural significance.\n\n${story.significance}` : '',
+              words,
+              story.origin ? `Where it comes from.\n\n${story.origin}` : '',
+              story.significance ? `Why it matters.\n\n${story.significance}` : '',
             ]}
           />
 
-          <Text style={[theme.typography.h2, { marginTop: 24, marginBottom: 8 }]}>The Story</Text>
-          <StoryContent text={story.fullStory} />
+          <ReadingTools minutes={readingMinutes(words)} size={size} parts={parts} onPart={goToPart} />
+
+          <View style={{ marginTop: 26 }} onLayout={(e) => { tale.current = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+            <StoryContent blocks={blocks} scale={size.scale} onPart={(i, y) => { partY.current[i] = y; }} />
+          </View>
 
           {story.origin ? (
             <>
-              <Text style={[theme.typography.h3, { marginTop: 20, marginBottom: 6 }]}>Historical Origin</Text>
-              <ReadingText text={story.origin} style={{ fontSize: 15, lineHeight: 24, color: theme.colors.textMuted }} />
+              <Text style={[theme.typography.h3, { marginTop: 32, marginBottom: 6 }]}>Where it comes from</Text>
+              <ReadingText text={story.origin} scale={size.scale * 0.95} style={{ color: theme.colors.textMuted }} />
             </>
           ) : null}
 
           {story.significance ? (
             <>
-              <Text style={[theme.typography.h3, { marginTop: 20, marginBottom: 6 }]}>Cultural Significance</Text>
-              <ReadingText text={story.significance} style={{ fontSize: 15, lineHeight: 24, color: theme.colors.textMuted }} />
+              <Text style={[theme.typography.h3, { marginTop: 24, marginBottom: 6 }]}>Why it matters</Text>
+              <ReadingText text={story.significance} scale={size.scale * 0.95} style={{ color: theme.colors.textMuted }} />
             </>
           ) : null}
 
@@ -557,7 +580,7 @@ export default function StoryDetailScreen({ route, navigation }) {
 
           {story.references?.length > 0 ? (
             <>
-              <Text style={[theme.typography.h2, { marginTop: 24, marginBottom: 8 }]}>References</Text>
+              <Text style={[theme.typography.h2, { marginTop: 24, marginBottom: 8 }]}>Sources</Text>
               {story.references.map((ref, i) => {
                 const label = ref.title || ref.url || ref;
                 const url = ref.url || (typeof ref === 'string' && ref.startsWith('http') ? ref : null);
@@ -625,6 +648,10 @@ export default function StoryDetailScreen({ route, navigation }) {
           ) : null}
         </View>
       </ScrollView>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 3, justifyContent: 'flex-end' }}>
+        <Animated.View style={{ height: 3, backgroundColor: theme.colors.accent, width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+      </View>
+      <PictureZoom picture={zoom} onClose={() => setZoom(null)} />
       <ActionSheet
         visible={!!reportTarget}
         title={`Report ${reportTarget?.type === 'story' ? 'Story' : 'Comment'}`}

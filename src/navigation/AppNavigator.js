@@ -18,6 +18,7 @@ import ExploreScreen from '../screens/ExploreScreen';
 import MapScreen from '../screens/MapScreen';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
 import StoryDetailScreen from '../screens/StoryDetailScreen';
+import StoryWriterScreen from '../screens/StoryWriterScreen';
 import CountryDetailScreen from '../screens/CountryDetailScreen';
 import PublicProfileScreen from '../screens/PublicProfileScreen';
 import FollowingScreen from '../screens/FollowingScreen';
@@ -231,6 +232,7 @@ export default function AppNavigator() {
       <RootStack.Navigator screenOptions={{ ...rootOptions, headerShown: false }}>
         <RootStack.Screen name="Main" component={MainTabs} />
         <RootStack.Screen name="StoryDetail" component={StoryDetailScreen} options={{ animation: 'slide_from_right' }} />
+        <RootStack.Screen name="StoryWriter" component={StoryWriterScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
         <RootStack.Screen name="CountryDetail" component={CountryDetailScreen} options={{ headerShown: true, title: '' }} />
         <RootStack.Screen name="PublicProfile" component={PublicProfileScreen} options={{ animation: 'slide_from_right' }} />
         <RootStack.Screen name="Auth" component={AuthStackNav} options={{ presentation: 'modal' }} />
