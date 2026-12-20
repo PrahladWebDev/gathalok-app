@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../../components/Icon';
 import Screen from '../../components/Screen';
 import Button from '../../components/Button';
 import FadeInUp from '../../components/FadeInUp';
@@ -45,7 +45,7 @@ export default function VerifyEmailScreen({ route, navigation }) {
     <Screen scroll safeTop tabInset={false} padded>
       <FadeInUp distance={12}>
         <View style={{ alignItems: 'center', marginTop: 60 }}>
-          <Ionicons name={icon} size={44} color={status === 'error' ? theme.colors.danger : theme.colors.accent} />
+          <Icon name={icon} size={44} color={status === 'error' ? theme.colors.danger : theme.colors.accent} />
           <Text style={[theme.typography.h2, { marginTop: 16 }]}>
             {status === 'verifying' ? 'Verifying…' : status === 'success' ? 'Email Verified' : 'Verification Failed'}
           </Text>

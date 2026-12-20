@@ -7,15 +7,17 @@ import { SkeletonList } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import useFocusedFetch from '../hooks/useFocusedFetch';
 import api from '../api/client';
+import { useT } from '../i18n';
 
 export default function HistoryScreen({ navigation }) {
+  const t = useT();
   const { data: history, status, refreshing, refresh, reload } = useFocusedFetch(
     () => api.get('/users/reading-history').then((r) => r.data.data || []),
     []
   );
 
   return (
-    <Screen titleNode={<MagicalTitle title="Reading History" />} scroll refreshing={refreshing} onRefresh={refresh}>
+    <Screen titleNode={<MagicalTitle title={t('Reading History')} />} scroll refreshing={refreshing} onRefresh={refresh}>
       {status === 'loading' ? (
         <SkeletonList count={5} />
       ) : status === 'error' ? (
@@ -23,9 +25,9 @@ export default function HistoryScreen({ navigation }) {
       ) : history.length === 0 ? (
         <EmptyState
           icon="time-outline"
-          title="No reading history yet"
-          subtitle="Stories you open will show up here."
-          action={{ label: 'Explore stories', onPress: () => navigation.navigate('ExploreTab') }}
+          title={t('No reading history yet')}
+          subtitle={t('Stories you open will show up here.')}
+          action={{ label: t('Explore stories'), onPress: () => navigation.navigate('ExploreTab') }}
         />
       ) : (
         history.map((h, i) => (

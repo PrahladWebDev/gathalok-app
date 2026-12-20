@@ -2,22 +2,27 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import IconButton from '../components/IconButton';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { haptic } from '../utils/haptics';
-import { getBaseURL, TOKEN_KEY } from '../api/client';
+import { getBaseURL } from '../api/client';
+import { getToken } from '../utils/secureToken';
 import { writerSession, closeWriter } from '../editor/session';
-import editorHtml from '../editor/editorHtml';
 
 // The writing screen: the website's own editor, full screen, in a web view.
 // It carries its page with it (src/editor/editorHtml.js), so it opens without a
 // download. Only pictures need the internet, because they are uploaded at once.
 const SITE = 'https://gathalok.prahladsingh.in';     // the server accepts uploads from this address
-const SOURCE = { html: editorHtml, baseUrl: SITE };
+// The editor page is ~700 KB of text. It is required only when this screen
+// first opens, so it costs nothing at app start-up.
+let SOURCE = null;
+const editorSource = () => {
+  if (!SOURCE) SOURCE = { html: require('../editor/editorHtml').default, baseUrl: SITE };
+  return SOURCE;
+};
 
 // The editor's colour names, filled with the colours of the chosen app theme.
 const colours = (t) => ({
@@ -51,7 +56,7 @@ export default function StoryWriterScreen({ navigation }) {
   useEffect(() => { if (!session) navigation.goBack(); return () => closeWriter(session); }, []); // eslint-disable-line
 
   const start = async () => {
-    const [base, token] = await Promise.all([getBaseURL(), AsyncStorage.getItem(TOKEN_KEY)]);
+    const [base, token] = await Promise.all([getBaseURL(), getToken()]);
     tell({ type: 'start', base, token, theme: look, ...latest.current });
     if (session?.file) { tell({ type: 'file', text: session.file }); session.file = null; }
   };
@@ -129,7 +134,7 @@ export default function StoryWriterScreen({ navigation }) {
           <WebView
             key={version}
             ref={web}
-            source={SOURCE}
+            source={editorSource()}
             originWhitelist={['*']}
             onMessage={onMessage}
             // Links in a story must not open inside the editor.

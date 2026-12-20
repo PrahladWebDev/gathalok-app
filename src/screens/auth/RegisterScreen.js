@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../../components/Icon';
 import Screen from '../../components/Screen';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
@@ -75,7 +75,7 @@ export default function RegisterScreen({ navigation }) {
       <Screen scroll safeTop tabInset={false} padded>
         <FadeInUp distance={12}>
           <View style={{ alignItems: 'center', marginTop: 60 }}>
-            <Ionicons name="mail-outline" size={44} color={theme.colors.accent} />
+            <Icon name="mail-outline" size={44} color={theme.colors.accent} />
             <Text style={[theme.typography.h2, { marginTop: 16, textAlign: 'center' }]}>Check Your Email</Text>
             <Text style={[theme.typography.bodyMuted, { marginTop: 8, textAlign: 'center' }]}>
               We've sent a verification link to{'\n'}<Text style={{ fontWeight: '700', color: theme.colors.text }}>{registeredEmail}</Text>.{'\n'}

@@ -77,6 +77,45 @@ The launcher icon and splash are built as proper native layers (all in `assets/`
 These are native changes: they need a new build (`eas build` / `expo prebuild`), not an
 OTA update. Expo Go will show the poster overlay but not the launcher icon.
 
+## What's new in 1.2.0
+
+**Play Store readiness**
+- Real in-app account deletion (Settings → Danger Zone, needs the password) via `DELETE /api/auth/account`.
+  The website's Settings page does the same — use `https://gathalok.prahladsingh.in/settings` as the
+  "delete account" URL in the Play Console data-safety form.
+- No microphone permission (`RECORD_AUDIO` is blocked in `app.json`).
+- Android App Links / iOS Universal Links for `/stories`, `/countries`, `/u/`, `/map`, … (see "Links" below).
+- Sign-in token stored in the encrypted keychain/keystore (`expo-secure-store`), moved over from AsyncStorage automatically.
+
+**Reading**
+- Floating action bar on every tale: like, comments, bookmark, download for offline, share (all update instantly).
+- "Continue where you left off" inside a tale, and a Continue Reading row on Home.
+- Offline reading: Download a tale, read it later from Profile → Downloaded tales (or automatically when there is no internet).
+- Narration keeps playing with the screen locked; voice picker, sleep timer, previous/next paragraph, live caption with the current word highlighted.
+- Share as picture: a quote card (3 styles) for Instagram / WhatsApp status, plus send/copy link.
+- Gallery pictures open full screen; comments load 20 at a time with "Load more".
+- Tale of the Day on Home, reading streaks (Home, Profile, Achievements with streak badges).
+- Explore: recent searches, length filter (quick / 3–8 min / long), "Most Liked" sort, no more out-of-order results.
+
+**App**
+- All icons are Font Awesome 6 (`src/components/Icon.js` maps the old names, or use `<Icon fa="…" />`).
+- Push notifications (new follower, replies, likes, approvals, new tales from people you follow) with an unread badge on the Profile tab.
+- Hindi interface (Settings → Language). Strings live in `src/i18n/hi.js`; wrap new text in `t('…')`.
+- Shareable reading lists: toggle "Share this collection" in Bookmarks → link `/u/<username>/c/<collection>`.
+- Crash screen instead of a white screen, optional Sentry, over-the-air updates (EAS Update), Report a problem, Check for updates.
+- ESLint (`npm run lint`), GitHub Actions: CI on every push, and a manual EAS build / OTA update workflow.
+
+### One-time setup for 1.2.0
+1. **Deploy the backend** from the `gathalok` repo (new routes: account delete, push tokens, `/stories/daily`, shared collections, streaks) and restart PM2.
+2. **App Links:** run `eas credentials -p android`, copy the SHA-256 fingerprint of the production key into
+   `gathalok/frontend/public/.well-known/assetlinks.json`, redeploy the website, and make sure Nginx serves
+   `/.well-known/` from the site root. (iOS: put your Apple Team ID in `apple-app-site-association`.)
+3. **Push on Android:** add the FCM credentials once with `eas credentials` (Android → Push Notifications: FCM V1). iOS push keys are created by EAS automatically.
+4. **CI builds:** add a repository secret `EXPO_TOKEN` (expo.dev → Access tokens) to use the "EAS build / update" workflow.
+5. **Optional:** set `EXPO_PUBLIC_SENTRY_DSN` in EAS env to turn on crash reports. Change `SUPPORT_EMAIL` in `src/screens/SettingsScreen.js` to your real inbox.
+6. Build a new binary (native modules were added): `eas build -p android --profile production`.
+   After that, JS-only fixes ship with `npm run update:prod`.
+
 ## What's implemented
 
 - Auth: Login / Register (matches your backend's direct `{user, token}` response, no OTP)
@@ -97,7 +136,7 @@ OTA update. Expo Go will show the poster overlay but not the launcher icon.
   analytics overview, Pending Stories review queue (approve / request changes / reject, with
   admin note), Reports queue (dismiss / mark reviewed), Users (search, cycle role, block/unblock)
 - **Deep linking**: `gathalok://stories/some-slug` opens that story directly, works immediately,
-  no server setup needed. Also mapped: `explore`, `realms`, `leaderboard`, `profile`, `login`,
+  no server setup needed. Also mapped: `explore`, `map` (Realms, same path as the website), `leaderboard`, `profile`, `notifications`, `downloads`, `u/:username/c/:name`, `login`,
   `register`, `countries/:name`. Real `https://` links opening the app directly (not just in a
   browser) additionally need Universal Links (iOS) / App Links (Android) — that requires hosting
   a verification file on your actual domain, which I can't do from here. The `prefixes` in

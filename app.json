@@ -2,7 +2,7 @@
   "expo": {
     "name": "GathaLok",
     "slug": "gathalok-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,7 +12,18 @@
     "scheme": "gathalok",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gathalok.app"
+      "bundleIdentifier": "com.gathalok.app",
+      "associatedDomains": [
+        "applinks:gathalok.prahladsingh.in",
+        "applinks:www.gathalok.prahladsingh.in"
+      ],
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio",
+          "remote-notification"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,8 +33,100 @@
         "backgroundColor": "#0B1E2D"
       },
       "package": "com.gathalok.app",
-      "permissions": [
+      "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/stories"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/countries"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/u/"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/explore"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/map"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/leaderboard"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/verify-email"
+            },
+            {
+              "scheme": "https",
+              "host": "gathalok.prahladsingh.in",
+              "pathPrefix": "/reset-password"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/stories"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/countries"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/u/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/explore"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/map"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/leaderboard"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/verify-email"
+            },
+            {
+              "scheme": "https",
+              "host": "www.gathalok.prahladsingh.in",
+              "pathPrefix": "/reset-password"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
@@ -49,13 +152,38 @@
         {
           "photosPermission": "Allow GathaLok to access your photos to set an avatar or add a story cover image."
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#C9A227",
+          "defaultChannel": "default"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-updates"
     ],
     "extra": {
       "eas": {
         "projectId": "482bf7f6-e024-4ded-932f-e3e4c8094273"
       }
     },
-    "owner": "prahladsingh7512s-team"
+    "owner": "prahladsingh7512s-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/482bf7f6-e024-4ded-932f-e3e4c8094273",
+      "fallbackToCacheTimeout": 0,
+      "checkAutomatically": "ON_LOAD"
+    }
   }
 }

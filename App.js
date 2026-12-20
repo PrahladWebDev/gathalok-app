@@ -11,7 +11,14 @@ import { ComicNeue_400Regular, ComicNeue_700Bold } from '@expo-google-fonts/comi
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ToastProvider } from './src/context/ToastContext';
+import { NotificationsProvider } from './src/context/NotificationsContext';
+import { LanguageProvider } from './src/i18n';
 import AppNavigator from './src/navigation/AppNavigator';
+import ErrorBoundary from './src/components/ErrorBoundary';
+import { initCrashReporting, setCrashUser, wrapRoot } from './src/utils/crashReporting';
+import { fetchUpdateInBackground } from './src/utils/appUpdates';
+
+initCrashReporting();
 
 // Keep the native splash up until the full-screen brand poster below has been
 // decoded, so there is never a blank frame between the two.
@@ -83,7 +90,8 @@ function StartupScreen({ message = 'Summoning the tales…' }) {
 
 function ThemedApp({ onReady }) {
   const theme = useTheme();
-  const { loading: authLoading } = useAuth();
+  const { loading: authLoading, user } = useAuth();
+  useEffect(() => { setCrashUser(user); }, [user]);
   const [fontsLoaded, fontError] = useFonts({
     PlayfairDisplay_700Bold,
     Cinzel_600SemiBold,
@@ -92,6 +100,9 @@ function ThemedApp({ onReady }) {
     Inter_600SemiBold,
     ComicNeue_400Regular,
     ComicNeue_700Bold,
+    // Font Awesome 6 (all app icons) — loaded up front so icons never pop in.
+    'FontAwesome6Free-Solid': require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Solid.ttf'),
+    'FontAwesome6Free-Regular': require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Regular.ttf'),
   });
   const fontsReady = fontsLoaded || !!fontError;
   const appReady = fontsReady && !authLoading;
@@ -112,23 +123,34 @@ function ThemedApp({ onReady }) {
   );
 }
 
-export default function App() {
+function App() {
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
 
+  // Download any published fix quietly; it applies on the next launch.
+  useEffect(() => { fetchUpdateInBackground(); }, []);
+
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <ThemedApp onReady={onReady} />
-          </AuthProvider>
-        </ToastProvider>
-      </ThemeProvider>
+      <ErrorBoundary>
+        <LanguageProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <NotificationsProvider>
+                  <ThemedApp onReady={onReady} />
+                </NotificationsProvider>
+              </AuthProvider>
+            </ToastProvider>
+          </ThemeProvider>
+        </LanguageProvider>
+      </ErrorBoundary>
       <BrandSplash ready={ready} />
     </SafeAreaProvider>
   );
 }
+
+export default wrapRoot(App);
 
 const styles = StyleSheet.create({
   brandSplash: { backgroundColor: SPLASH_BG, zIndex: 9999, elevation: 9999 },

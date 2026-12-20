@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useTheme } from '../context/ThemeContext';
 import { haptic } from '../utils/haptics';
 
@@ -25,8 +25,8 @@ export default function ReadingTools({ minutes, size, parts = [], onPart }) {
         <Text style={[theme.typography.caption, { flex: 1, paddingLeft: 14, fontSize: 13 }]} numberOfLines={1}>{minutes} min read</Text>
         <Tool label="Smaller text" onPress={size.smaller} disabled={size.isSmallest}><Text style={[letter, { fontSize: 14 }]}>A</Text></Tool>
         <Tool label="Bigger text" onPress={size.bigger} disabled={size.isBiggest}><Text style={[letter, { fontSize: 22 }]}>A</Text></Tool>
-        <Tool label={dark ? 'Light theme' : 'Dark theme'} onPress={theme.toggleMode}><Ionicons name={dark ? 'sunny-outline' : 'moon-outline'} size={20} color={theme.colors.text} /></Tool>
-        {parts.length > 1 ? <Tool label={open ? 'Hide the parts' : 'Parts of this tale'} onPress={() => setOpen(!open)}><Ionicons name={open ? 'close' : 'list'} size={21} color={theme.colors.text} /></Tool> : null}
+        <Tool label={dark ? 'Light theme' : 'Dark theme'} onPress={theme.toggleMode}><Icon name={dark ? 'sunny-outline' : 'moon-outline'} size={20} color={theme.colors.text} /></Tool>
+        {parts.length > 1 ? <Tool label={open ? 'Hide the parts' : 'Parts of this tale'} onPress={() => setOpen(!open)}><Icon name={open ? 'close' : 'list'} size={21} color={theme.colors.text} /></Tool> : null}
       </View>
       {open && parts.length > 1 ? (
         <View style={{ borderTopWidth: 1, borderTopColor: theme.ink.line, paddingVertical: 6 }}>

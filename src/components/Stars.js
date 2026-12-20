@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useTheme } from '../context/ThemeContext';
 import { haptic } from '../utils/haptics';
 
@@ -25,7 +25,7 @@ export default function Stars({ value = 0, size = 15, interactive = false, onRat
             } : {})}
             style={{ marginRight: 2 }}
           >
-            <Ionicons name={filled ? 'star' : 'star-outline'} size={size} color={theme.colors.accent} />
+            <Icon name={filled ? 'star' : 'star-outline'} size={size} color={theme.colors.accent} />
           </Wrapper>
         );
       })}

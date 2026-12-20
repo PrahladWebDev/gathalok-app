@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, ScrollView, AppState } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, ScrollView, AppState, Alert } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -90,6 +90,22 @@ export default function ContributeScreen({ navigation, route }) {
   useEffect(() => { const t = setTimeout(keepNow, 1200); return () => clearTimeout(t); }, [form, keepNow]);
   const keepRef = useRef(keepNow); keepRef.current = keepNow;
   useEffect(() => { const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') keepRef.current(); }); return () => { sub.remove(); keepRef.current(); }; }, []);
+
+  // Leaving with changes that were not sent: say that they are kept on the
+  // phone, and let the writer stay, leave, or throw them away.
+  useEffect(() => navigation.addListener('beforeRemove', (e) => {
+    if (!touched.current || !user) return;
+    e.preventDefault();
+    Alert.alert(
+      'Leave this tale?',
+      'Your changes are not sent yet. They stay on this phone and you can bring them back next time.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        { text: 'Discard changes', style: 'destructive', onPress: () => { touched.current = false; dropKept(user._id, storyId); navigation.dispatch(e.data.action); } },
+        { text: 'Keep & leave', onPress: () => { keepRef.current(); touched.current = false; navigation.dispatch(e.data.action); } },
+      ],
+    );
+  }), [navigation, user, storyId]);
 
   const blocks = useMemo(() => storyBlocks(form), [form.storyHtml, form.fullStory]); // eslint-disable-line
   const words = useMemo(() => blocksToWords(blocks), [blocks]);
@@ -192,6 +208,14 @@ export default function ContributeScreen({ navigation, route }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -12, marginBottom: 14 }}>
           <IconButton name="chevron-back" label="Back" onPress={() => (step ? goTo(step - 1) : navigation.goBack())} />
           <Text style={[theme.typography.h1, { flex: 1, fontSize: 25 }]} accessibilityRole="header" numberOfLines={1}>{storyId ? 'Change your tale' : 'Tell a tale'}</Text>
+          {keptAt ? (
+            <View accessibilityLabel="Draft saved on this phone" style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: theme.colors.accentSoft }}>
+              <Icon fa="circle-check" size={11} color={theme.colors.accent} />
+              <Text style={[theme.typography.small, { marginLeft: 5, color: theme.colors.accent, fontWeight: '700' }]}>
+                Saved {keptAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {found ? (
@@ -208,7 +232,7 @@ export default function ContributeScreen({ navigation, route }) {
           {STEPS.map((s, i) => (
             <TouchableOpacity key={s} onPress={() => goTo(i)} accessibilityRole="button" accessibilityState={{ selected: i === step }} accessibilityLabel={`Step ${i + 1}, ${s}`} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
               <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: i <= step ? theme.colors.accent : theme.ink.line, backgroundColor: i === step ? theme.colors.accent : 'transparent' }}>
-                {i < step ? <Ionicons name="checkmark" size={16} color={theme.colors.accent} /> : <Text style={{ color: i === step ? theme.colors.onAccent : theme.colors.textMuted, fontWeight: '700', fontSize: 13 }}>{i + 1}</Text>}
+                {i < step ? <Icon name="checkmark" size={16} color={theme.colors.accent} /> : <Text style={{ color: i === step ? theme.colors.onAccent : theme.colors.textMuted, fontWeight: '700', fontSize: 13 }}>{i + 1}</Text>}
               </View>
               <Text style={[theme.typography.caption, { marginTop: 5, color: i === step ? theme.colors.text : theme.colors.textMuted }]}>{s}</Text>
             </TouchableOpacity>
@@ -283,7 +307,7 @@ export default function ContributeScreen({ navigation, route }) {
               </>
             ) : (
               <View style={{ alignItems: 'center', paddingVertical: 26 }}>
-                <Ionicons name="book-outline" size={44} color={theme.colors.accent} />
+                <Icon name="book-outline" size={44} color={theme.colors.accent} />
                 <Text style={[theme.typography.h3, { marginTop: 12 }]}>Write your tale</Text>
                 <Text style={[theme.typography.bodyMuted, { textAlign: 'center', marginTop: 6, marginBottom: 18, lineHeight: 21 }]}>Type it or paste it. Add headings, colours and lists, and put pictures between any two paragraphs.</Text>
                 <Button title="Open the editor" icon="create-outline" onPress={() => write()} />
@@ -306,7 +330,7 @@ export default function ContributeScreen({ navigation, route }) {
             ) : (
               <View style={{ marginBottom: 18 }}>
                 <TouchableOpacity onPress={pickCover} disabled={coverBusy} accessibilityRole="button" accessibilityLabel="Choose a cover picture" style={[styles.drop, { borderColor: theme.colors.textFaint, borderRadius: theme.radius.md }]}>
-                  {coverBusy ? <ActivityIndicator color={theme.colors.accent} /> : <Ionicons name="image-outline" size={32} color={theme.colors.accent} />}
+                  {coverBusy ? <ActivityIndicator color={theme.colors.accent} /> : <Icon name="image-outline" size={32} color={theme.colors.accent} />}
                   <Text style={[theme.typography.body, { marginTop: 8 }]}>{coverBusy ? 'Uploading your cover' : 'Choose a cover'}</Text>
                   <Text style={[theme.typography.caption, { marginTop: 2 }]}>A wide picture looks best.</Text>
                 </TouchableOpacity>

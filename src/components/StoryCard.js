@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import Card from './Card';
 import PillBadge from './PillBadge';
 import Stars from './Stars';
@@ -20,10 +20,13 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
   if (size === 'compact') {
     return (
       <Card onPress={onPress} style={styles.compactCard}>
-        <Image source={{ uri: story.coverImage?.url || placeholder }} style={styles.compactImage} contentFit="cover" />
+        <Image source={{ uri: story.coverImage?.url || placeholder }} style={styles.compactImage} contentFit="cover" cachePolicy="memory-disk" transition={150} recyclingKey={story._id} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={theme.typography.h4} numberOfLines={2}>{story.title}</Text>
-          <Text style={[theme.typography.caption, { marginTop: 4 }]} numberOfLines={1}>📍 {story.country}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+            <Icon fa="location-dot" size={11} color={theme.colors.accent} />
+            <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{story.country}</Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
             <Stars value={story.averageRating || 0} size={12} />
             <Text style={[theme.typography.small, { marginLeft: 6 }]}>
@@ -38,7 +41,7 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
   return (
     <Card onPress={onPress} style={styles.card}>
       <View style={styles.imageWrap}>
-        <Image source={{ uri: story.coverImage?.url || placeholder }} style={styles.image} contentFit="cover" />
+        <Image source={{ uri: story.coverImage?.url || placeholder }} style={styles.image} contentFit="cover" cachePolicy="memory-disk" transition={200} recyclingKey={story._id} placeholder={{ blurhash: 'L6PZfSi_.AyE_3t7t7R**0o#DgR4' }} />
         {story.isFeatured ? (
           <PillBadge label="⭐ Featured" tone="accent" style={styles.featuredBadge} />
         ) : null}
@@ -50,8 +53,14 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
       </View>
 
       <View style={styles.metaRow}>
-        <Text style={theme.typography.caption} numberOfLines={1}>📍 {story.country}</Text>
-        <Text style={theme.typography.caption}>👁 {story.views?.toLocaleString() || 0}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          <Icon fa="location-dot" size={11} color={theme.colors.accent} />
+          <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{story.country}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Icon fa="eye" solid={false} size={11} color={theme.colors.textMuted} />
+          <Text style={[theme.typography.caption, { marginLeft: 5 }]}>{story.views?.toLocaleString() || 0}</Text>
+        </View>
       </View>
 
       <Text style={[theme.typography.h3, { marginTop: 6 }]} numberOfLines={2}>{story.title}</Text>

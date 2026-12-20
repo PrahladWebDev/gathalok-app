@@ -1,12 +1,12 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useTheme } from '../context/ThemeContext';
 
 // variant: primary | outline | ghost | danger
 // size: md (default) | sm
-// icon: optional Ionicons name rendered before the title
+// icon: optional Icon name rendered before the title
 //
 // Shape/fill follows theme.uiStyle: 'outline' themes (the 10 Wardrobe
 // palettes) keep the original flat-fill, thick-border, pill-shaped button.
@@ -24,7 +24,7 @@ export default function Button({ title, onPress, variant = 'primary', size = 'md
     <ActivityIndicator color={fg} />
   ) : (
     <View style={styles.content}>
-      {icon ? <Ionicons name={icon} size={size === 'sm' ? 16 : 18} color={fg} style={{ marginRight: 8 }} /> : null}
+      {icon ? <Icon name={icon} size={size === 'sm' ? 16 : 18} color={fg} style={{ marginRight: 8 }} /> : null}
       <Text style={[theme.typography.button, size === 'sm' && { fontSize: 13 }, { color: fg }, textStyle]} numberOfLines={1}>
         {title}
       </Text>

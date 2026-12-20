@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../../components/Icon';
 import Screen from '../../components/Screen';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
@@ -38,7 +38,7 @@ export default function ForgotPasswordScreen({ navigation }) {
       <Screen scroll keyboard safeTop tabInset={false} padded>
         <FadeInUp distance={12}>
           <View style={{ alignItems: 'center', marginTop: 60 }}>
-            <Ionicons name="mail-outline" size={40} color={theme.colors.accent} />
+            <Icon name="mail-outline" size={40} color={theme.colors.accent} />
             <Text style={[theme.typography.h2, { marginTop: 16 }]}>Check Your Email</Text>
             <Text style={[theme.typography.bodyMuted, { marginTop: 8, textAlign: 'center' }]}>
               If an account exists for {email.trim()}, we've sent a link to reset your password. It expires in 1 hour.

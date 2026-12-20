@@ -11,6 +11,8 @@ import { useTheme } from '../context/ThemeContext';
 import useFocusedFetch from '../hooks/useFocusedFetch';
 import { haptic } from '../utils/haptics';
 import api from '../api/client';
+import { useNotifications } from '../context/NotificationsContext';
+import { useT } from '../i18n';
 
 const TYPE_ICONS = {
   story_approved: '✅', story_rejected: '❌', story_changes: '✏️', story_resubmitted: '🔄',
@@ -19,6 +21,8 @@ const TYPE_ICONS = {
 
 export default function NotificationsScreen({ navigation }) {
   const theme = useTheme();
+  const t = useT();
+  const { unread, setUnread, refreshUnread } = useNotifications();
   const [filter, setFilter] = useState('all'); // all | unread
   const { data, status, refreshing, refresh, reload, setData } = useFocusedFetch(
     () => api.get('/notifications', { params: filter === 'unread' ? { unreadOnly: true } : {} })
@@ -33,7 +37,9 @@ export default function NotificationsScreen({ navigation }) {
       notifs: prev.notifs.map((n) => (ids === 'all' || ids.includes(n._id) ? { ...n, isRead: true } : n)),
       unreadCount: ids === 'all' ? 0 : Math.max(0, prev.unreadCount - ids.length),
     });
-    try { await api.patch('/notifications/read', { ids }); } catch (err) {}
+    // Keep the tab badge in step at once.
+    setUnread(ids === 'all' ? 0 : Math.max(0, unread - ids.length));
+    try { await api.patch('/notifications/read', { ids }); } catch (err) { refreshUnread(); }
   };
 
   const markAllRead = () => { haptic.success(); markRead('all'); };
@@ -50,7 +56,7 @@ export default function NotificationsScreen({ navigation }) {
 
   return (
     <Screen
-      titleNode={<MagicalTitle title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}` : undefined} />}
+      titleNode={<MagicalTitle title={t('Notifications')} subtitle={unreadCount > 0 ? t('{n} unread', { n: unreadCount }) : undefined} />}
       scroll
       refreshing={refreshing}
       onRefresh={refresh}

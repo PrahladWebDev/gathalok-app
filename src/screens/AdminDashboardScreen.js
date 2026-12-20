@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import Screen from '../components/Screen';
 import Card from '../components/Card';
 import { SkeletonGrid } from '../components/Skeleton';
@@ -20,12 +20,12 @@ function StatCard({ label, value, theme }) {
 function MenuRow({ icon, label, sub, onPress, theme }) {
   return (
     <TouchableOpacity onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
-      <Ionicons name={icon} size={20} color={theme.colors.accent} style={{ width: 28 }} />
+      <Icon name={icon} size={20} color={theme.colors.accent} style={{ width: 28 }} />
       <View style={{ flex: 1 }}>
         <Text style={theme.typography.body}>{label}</Text>
         {sub ? <Text style={theme.typography.caption}>{sub}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={theme.colors.textFaint} />
+      <Icon name="chevron-forward" size={18} color={theme.colors.textFaint} />
     </TouchableOpacity>
   );
 }

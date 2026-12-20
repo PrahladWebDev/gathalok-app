@@ -1,11 +1,14 @@
 import React from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Linking } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { useTheme } from '../context/ThemeContext';
 import { haptic } from '../utils/haptics';
+import { useNotifications } from '../context/NotificationsContext';
+import { useT } from '../i18n';
+import { Notifications, notificationUrl } from '../utils/pushNotifications';
 
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
@@ -35,6 +38,8 @@ import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import AdminPendingStoriesScreen from '../screens/AdminPendingStoriesScreen';
 import AdminReportsScreen from '../screens/AdminReportsScreen';
 import AdminUsersScreen from '../screens/AdminUsersScreen';
+import DownloadsScreen from '../screens/DownloadsScreen';
+import SharedCollectionScreen from '../screens/SharedCollectionScreen';
 
 const RootStack = createNativeStackNavigator();
 const AuthStack = createNativeStackNavigator();
@@ -68,6 +73,7 @@ function ProfileStackNav() {
       <ProfileStack.Screen name="Following" component={FollowingScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="Notifications" component={NotificationsScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
+      <ProfileStack.Screen name="Downloads" component={DownloadsScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="AdminPendingStories" component={AdminPendingStoriesScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="AdminReports" component={AdminReportsScreen} options={{ headerShown: false }} />
@@ -76,16 +82,20 @@ function ProfileStackNav() {
   );
 }
 
+// Font Awesome icon for each tab: [when idle, when selected].
 const TAB_ICONS = {
-  HomeTab: ['home-outline', 'home'],
-  ExploreTab: ['compass-outline', 'compass'],
-  MapTab: ['earth-outline', 'earth'],
-  LeaderboardTab: ['trophy-outline', 'trophy'],
-  ProfileTab: ['person-outline', 'person'],
+  HomeTab: ['house', 'house'],
+  ExploreTab: ['compass', 'compass'],
+  MapTab: ['earth-asia', 'earth-asia'],
+  LeaderboardTab: ['trophy', 'trophy'],
+  ProfileTab: ['user', 'user'],
 };
+const REGULAR_WHEN_IDLE = { ExploreTab: true, ProfileTab: true };
 
 function MainTabs() {
   const theme = useTheme();
+  const t = useT();
+  const { unread } = useNotifications();
   const elevated = theme.uiStyle === 'elevated';
   return (
     <Tabs.Navigator
@@ -125,17 +135,25 @@ function MainTabs() {
           justifyContent: 'center',
         },
         tabBarIcon: ({ color, focused }) => {
-          const [outline, filled] = TAB_ICONS[route.name] || ['ellipse-outline', 'ellipse'];
-          return <Ionicons name={focused ? filled : outline} size={22} color={color} />;
+          const [idle, active] = TAB_ICONS[route.name] || ['circle', 'circle'];
+          return (
+            <Icon
+              fa={focused ? active : idle}
+              solid={focused || !REGULAR_WHEN_IDLE[route.name]}
+              size={focused ? 22 : 20}
+              color={focused ? theme.colors.accent : color}
+            />
+          );
         },
+        tabBarBadgeStyle: { backgroundColor: theme.colors.danger, color: '#fff', fontSize: 10, fontWeight: '700', minWidth: 18, height: 18, lineHeight: 17 },
       })}
       screenListeners={{ tabPress: () => haptic.select?.() }}
     >
-      <Tabs.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Home' }} />
-      <Tabs.Screen name="ExploreTab" component={ExploreScreen} options={{ title: 'Explore' }} initialParams={{}} />
-      <Tabs.Screen name="MapTab" component={MapScreen} options={{ title: 'Realms' }} />
-      <Tabs.Screen name="LeaderboardTab" component={LeaderboardScreen} options={{ title: 'Ranks' }} />
-      <Tabs.Screen name="ProfileTab" component={ProfileStackNav} options={{ title: 'Profile' }} />
+      <Tabs.Screen name="HomeTab" component={HomeScreen} options={{ title: t('Home') }} />
+      <Tabs.Screen name="ExploreTab" component={ExploreScreen} options={{ title: t('Explore') }} initialParams={{}} />
+      <Tabs.Screen name="MapTab" component={MapScreen} options={{ title: t('Realms') }} />
+      <Tabs.Screen name="LeaderboardTab" component={LeaderboardScreen} options={{ title: t('Ranks') }} />
+      <Tabs.Screen name="ProfileTab" component={ProfileStackNav} options={{ title: t('Profile'), tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined }} />
     </Tabs.Navigator>
   );
 }
@@ -186,17 +204,22 @@ const linking = {
         screens: {
           HomeTab: '',
           ExploreTab: 'explore',
-          MapTab: 'realms',
+          MapTab: 'map',
           LeaderboardTab: 'leaderboard',
           ProfileTab: {
             screens: {
               ProfileHome: 'profile',
+              Notifications: 'notifications',
+              Bookmarks: 'bookmarks',
+              History: 'history',
+              Downloads: 'downloads',
             },
           },
         },
       },
       StoryDetail: 'stories/:slug',
       CountryDetail: 'countries/:countryName',
+      SharedCollection: 'u/:username/c/:name',
       PublicProfile: 'u/:username',
       Auth: {
         screens: {
@@ -208,6 +231,21 @@ const linking = {
         },
       },
     },
+  },
+  // A tapped push notification opens its tale / profile, also from a cold start.
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    if (url) return url;
+    const last = await Notifications.getLastNotificationResponseAsync().catch(() => null);
+    return notificationUrl(last);
+  },
+  subscribe(listener) {
+    const link = Linking.addEventListener('url', ({ url }) => listener(url));
+    const push = Notifications.addNotificationResponseReceivedListener((r) => {
+      const url = notificationUrl(r);
+      if (url) listener(url);
+    });
+    return () => { link.remove(); push.remove(); };
   },
 };
 
@@ -235,6 +273,7 @@ export default function AppNavigator() {
         <RootStack.Screen name="StoryWriter" component={StoryWriterScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
         <RootStack.Screen name="CountryDetail" component={CountryDetailScreen} options={{ headerShown: true, title: '' }} />
         <RootStack.Screen name="PublicProfile" component={PublicProfileScreen} options={{ animation: 'slide_from_right' }} />
+        <RootStack.Screen name="SharedCollection" component={SharedCollectionScreen} options={{ animation: 'slide_from_right' }} />
         <RootStack.Screen name="Auth" component={AuthStackNav} options={{ presentation: 'modal' }} />
       </RootStack.Navigator>
     </NavigationContainer>

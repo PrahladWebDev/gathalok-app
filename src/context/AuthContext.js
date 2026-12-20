@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api, { TOKEN_KEY, USER_KEY, setUnauthorizedHandler } from '../api/client';
+import api, { USER_KEY, setUnauthorizedHandler } from '../api/client';
+import { getToken, setToken, clearToken } from '../utils/secureToken';
+import { unregisterPush } from '../utils/pushNotifications';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
@@ -14,9 +16,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(async () => {
       // Several requests can fail together — only react once per session.
-      const token = await AsyncStorage.getItem(TOKEN_KEY);
+      const token = await getToken();
       if (!token) return;
-      await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
+      await clearToken();
+      await AsyncStorage.removeItem(USER_KEY);
       setUser(null);
       toast('Your session has expired. Please log in again.', 'error', 3500);
     });
@@ -26,7 +29,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const storedToken = await AsyncStorage.getItem(TOKEN_KEY);
+        const storedToken = await getToken();
         const storedUser = await AsyncStorage.getItem(USER_KEY);
         if (storedToken && storedUser) {
           setUser(JSON.parse(storedUser));
@@ -45,7 +48,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const applySession = useCallback(async (data) => {
-    await AsyncStorage.setItem(TOKEN_KEY, data.token);
+    await setToken(data.token);
     await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
@@ -93,8 +96,30 @@ export function AuthProvider({ children }) {
   }, [applySession]);
 
   const logout = useCallback(async () => {
-    await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
+    // Stop pushes to this phone first, while the request is still signed in.
+    await unregisterPush().catch(() => {});
+    await clearToken();
+    await AsyncStorage.removeItem(USER_KEY);
     setUser(null);
+  }, []);
+
+  // Deletes the account and all its data on the server (needs the password),
+  // then signs out on this phone.
+  const deleteAccount = useCallback(async (password) => {
+    await unregisterPush().catch(() => {});
+    const { data } = await api.delete('/auth/account', { data: { password } });
+    await clearToken();
+    await AsyncStorage.removeItem(USER_KEY);
+    setUser(null);
+    return data;
+  }, []);
+
+  // Re-reads the signed-in user (streak, stats) from the server.
+  const refreshUser = useCallback(async () => {
+    const { data } = await api.get('/auth/me');
+    setUser(data.user);
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    return data.user;
   }, []);
 
   // updateProfile takes a plain JSON object — { name, username, bio, country,
@@ -133,7 +158,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, loading,
-      login, register, logout, updateProfile, uploadAvatar, changePassword, becomeContributor,
+      login, register, logout, deleteAccount, refreshUser, updateProfile, uploadAvatar, changePassword, becomeContributor,
       verifyEmail, resendVerification, forgotPassword, resetPassword,
     }}>
       {children}

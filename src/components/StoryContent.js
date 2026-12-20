@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image as RNImage, TouchableOpacity, Linking, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useTheme } from '../context/ThemeContext';
 import { sliceSegs } from '../utils/storyFormat';
 import { storyBlocks } from '../utils/storyHtml';
@@ -185,7 +185,7 @@ function Video({ id, W }) {
       <Image source={{ uri: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }} style={{ width: W, aspectRatio: 16 / 9 }} contentFit="cover" />
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: 30, paddingVertical: 10, paddingHorizontal: 18 }}>
-          <Ionicons name="play" size={18} color="#fff" /><Text style={{ color: '#fff', marginLeft: 8, fontWeight: '700' }}>Watch on YouTube</Text>
+          <Icon name="play" size={18} color="#fff" /><Text style={{ color: '#fff', marginLeft: 8, fontWeight: '700' }}>Watch on YouTube</Text>
         </View>
       </View>
     </TouchableOpacity>

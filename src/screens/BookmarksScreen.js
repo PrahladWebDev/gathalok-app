@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, TouchableOpacity, TextInput, Share, Switch } from 'react-native';
+import Icon from '../components/Icon';
 import Screen from '../components/Screen';
 import MagicalTitle from '../components/MagicalTitle';
 import Chip from '../components/Chip';
@@ -14,6 +14,10 @@ import { useToast } from '../context/ToastContext';
 import useFocusedFetch from '../hooks/useFocusedFetch';
 import { haptic } from '../utils/haptics';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useT } from '../i18n';
+
+const WEB = 'https://gathalok.prahladsingh.in';
 
 const ALL = 'All Bookmarks';
 
@@ -31,7 +35,7 @@ function RowAction({ icon, label, onPress, danger }) {
       activeOpacity={0.7}
       style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 8 }}
     >
-      <Ionicons name={icon} size={15} color={color} style={{ marginRight: 4 }} />
+      <Icon name={icon} size={15} color={color} style={{ marginRight: 4 }} />
       <Text style={[theme.typography.small, { color }]}>{label}</Text>
     </TouchableOpacity>
   );
@@ -40,7 +44,10 @@ function RowAction({ icon, label, onPress, danger }) {
 export default function BookmarksScreen({ navigation }) {
   const theme = useTheme();
   const toast = useToast();
+  const t = useT();
+  const { user } = useAuth();
   const elevated = theme.uiStyle === 'elevated';
+  const [sharing, setSharing] = useState(false);
   const [active, setActive] = useState(ALL);
   const [creating, setCreating] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
@@ -50,12 +57,29 @@ export default function BookmarksScreen({ navigation }) {
   // Refetches on focus so bookmarking / un-bookmarking inside a story is
   // reflected the moment you come back here.
   const { data, status, refreshing, refresh, reload, setData } = useFocusedFetch(
-    () => api.get('/bookmarks').then((r) => ({ bookmarks: r.data.data || [], collections: r.data.collections || [ALL] })),
+    () => api.get('/bookmarks').then((r) => ({ bookmarks: r.data.data || [], collections: r.data.collections || [ALL], shared: r.data.sharedCollections })),
     []
   );
   const bookmarks = data?.bookmarks || [];
   const collections = data?.collections || [ALL];
+  const shared = data?.shared;                 // undefined = server without sharing
+  const isShared = !!shared?.includes(active);
+  const shareUrl = `${WEB}/u/${user?.username}/c/${encodeURIComponent(active)}`;
   const storyIdOf = (b) => b.story?._id || b.story;
+
+  // Make the open collection public (or private again), then offer the link.
+  const toggleShare = async (on) => {
+    setSharing(true);
+    try {
+      const res = await api.patch(`/bookmarks/collections/${encodeURIComponent(active)}/share`, { shared: on });
+      setData((prev) => prev && { ...prev, shared: res.data.sharedCollections });
+      haptic.success();
+      if (on) Share.share({ message: `${t('My reading list on GathaLok')}: ${active}\n${shareUrl}`, url: shareUrl }).catch(() => {});
+      else toast(t('This collection is private again.'));
+    } catch (err) {
+      toast(err.message || t('Could not update the collection.'), 'error');
+    } finally { setSharing(false); }
+  };
   const countIn = (c) => (c === ALL ? bookmarks.length : bookmarks.filter((b) => (b.collection || ALL) === c).length);
   const filtered = active === ALL ? bookmarks : bookmarks.filter((b) => (b.collection || ALL) === active);
 
@@ -119,7 +143,7 @@ export default function BookmarksScreen({ navigation }) {
 
   return (
     <Screen
-      titleNode={<MagicalTitle title="Bookmarks" subtitle={status === 'ready' && bookmarks.length ? `${bookmarks.length} saved ${bookmarks.length === 1 ? 'tale' : 'tales'}` : undefined} />}
+      titleNode={<MagicalTitle title={t('Bookmarks')} subtitle={status === 'ready' && bookmarks.length ? t('{n} saved', { n: bookmarks.length }) : undefined} />}
       scroll
       refreshing={refreshing}
       onRefresh={refresh}
@@ -165,11 +189,27 @@ export default function BookmarksScreen({ navigation }) {
               accessibilityLabel="Cancel"
               style={{ minHeight: 44, minWidth: 40, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="close" size={18} color={theme.colors.textFaint} />
+              <Icon name="close" size={18} color={theme.colors.textFaint} />
             </TouchableOpacity>
           </View>
         )}
       </View>
+
+      {shared && status === 'ready' && countIn(active) > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: 12, marginBottom: 12, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentSoft }}>
+          <Icon fa={isShared ? 'globe' : 'lock'} size={16} color={theme.colors.accent} />
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={[theme.typography.h4, { fontSize: 14 }]}>{isShared ? t('Shared reading list') : t('Share this collection')}</Text>
+            <Text style={theme.typography.small} numberOfLines={1}>{isShared ? t('Anyone with the link can see it') : t('Only you can see it')}</Text>
+          </View>
+          {isShared ? (
+            <TouchableOpacity onPress={() => Share.share({ message: `${active}\n${shareUrl}`, url: shareUrl }).catch(() => {})} hitSlop={theme.hitSlop} accessibilityLabel={t('Share link')} style={{ padding: 6, marginRight: 6 }}>
+              <Icon fa="share-nodes" size={16} color={theme.colors.accent} />
+            </TouchableOpacity>
+          ) : null}
+          <Switch value={isShared} disabled={sharing} onValueChange={toggleShare} trackColor={{ true: theme.colors.accent, false: theme.colors.border }} thumbColor="#fff" />
+        </View>
+      ) : null}
 
       {status === 'loading' ? (
         <SkeletonList count={5} />

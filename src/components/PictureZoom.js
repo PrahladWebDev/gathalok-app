@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Modal, View, Text, Animated, PanResponder, TouchableOpacity, useWindowDimensions, StatusBar } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // A picture over the whole screen. Pinch to make it bigger, drag to move it,
@@ -61,7 +61,7 @@ export default function PictureZoom({ picture, onClose }) {
         ) : null}
         {picture?.caption ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 20, textAlign: 'center', color: '#E6E0D0', fontSize: 14, lineHeight: 20 }}>{picture.caption}</Text> : null}
         <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: insets.top + 10, right: 14, width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <Ionicons name="close" size={24} color="#fff" />
+          <Icon name="close" size={24} color="#fff" />
         </TouchableOpacity>
       </View>
     </Modal>
