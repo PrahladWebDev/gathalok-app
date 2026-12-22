@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import { CATEGORIES } from '../data/categories';
 import { COUNTRIES } from '../data/countries';
-import { useT } from '../i18n';
+import { useT, useLanguage } from '../i18n';
 import { continueReading } from '../utils/readingPosition';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -68,7 +68,7 @@ function DailyTale({ story, onPress }) {
           <Text style={{ color: '#E9DFC8', marginTop: 4, fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{story.shortDescription}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
             <Icon fa="location-dot" size={12} color="#E2B84A" />
-            <Text style={{ color: '#E2B84A', fontSize: 12, marginLeft: 6, fontWeight: '700' }}>{story.country}</Text>
+            <Text style={{ color: '#E2B84A', fontSize: 12, marginLeft: 6, fontWeight: '700' }}>{t(story.country)}</Text>
             <View style={{ flex: 1 }} />
             <Text style={{ color: '#FFF8E7', fontWeight: '700', fontSize: 13 }}>{t('Read now')}  </Text>
             <Icon fa="arrow-right" size={12} color="#FFF8E7" />
@@ -120,6 +120,7 @@ function ContinueRow({ items, onOpen }) {
 export default function HomeScreen({ navigation }) {
   const theme = useTheme();
   const t = useT();
+  const { lang } = useLanguage();
   const { user } = useAuth();
   const [daily, setDaily] = useState(null);
   const [resume, setResume] = useState([]);
@@ -147,7 +148,8 @@ export default function HomeScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   useEffect(() => { load(); }, [load]);
   useFocusEffect(useCallback(() => { continueReading().then(setResume); }, []));
@@ -217,7 +219,7 @@ export default function HomeScreen({ navigation }) {
             activeOpacity={0.75}
             onPress={() => navigation.navigate('ExploreTab', { category: item.slug })}
             accessibilityRole="button"
-            accessibilityLabel={`Browse ${item.name}`}
+            accessibilityLabel={t('Browse {name}', { name: t(item.name) })}
             style={{ width: 128, alignItems: 'center' }}
           >
             <CategoryIllustration slug={item.slug} color={item.color} size={100} glow />
@@ -225,7 +227,7 @@ export default function HomeScreen({ navigation }) {
               style={[theme.typography.small, { marginTop: 0, textAlign: 'center', textTransform: 'none', fontSize: 12, fontWeight: '600', color: theme.colors.text }]}
               numberOfLines={2}
             >
-              {item.name}
+              {t(item.name)}
             </Text>
           </TouchableOpacity>
         )}
@@ -234,7 +236,7 @@ export default function HomeScreen({ navigation }) {
       {/* Hero — rotating featured story */}
       {heroStory ? (
         <FadeInUp distance={14}>
-        <Card onPress={() => navigation.navigate('StoryDetail', { slug: heroStory.slug })} accessibilityLabel={`Featured story: ${heroStory.title}`} style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
+        <Card onPress={() => navigation.navigate('StoryDetail', { slug: heroStory.slug })} accessibilityLabel={`${t("Featured story")}: ${heroStory.title}`} style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
           <Image
             source={{ uri: heroStory.coverImage?.url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(heroStory.title) + '&size=600&background=1E1736&color=B78C3E' }}
             style={{ width: '100%', height: 200 }}
@@ -280,7 +282,7 @@ export default function HomeScreen({ navigation }) {
         renderItem={({ item }) => (
           <Card onPress={() => navigation.navigate('CountryDetail', { countryName: item.name })} style={{ marginRight: 10, alignItems: 'center', width: 108, paddingVertical: 18 }}>
             <Text style={{ fontSize: 30 }}>{item.emoji}</Text>
-            <Text style={[theme.typography.h4, { marginTop: 8, textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
+            <Text style={[theme.typography.h4, { marginTop: 8, textAlign: 'center' }]} numberOfLines={1}>{t(item.name)}</Text>
           </Card>
         )}
         style={{ marginBottom: 24 }}

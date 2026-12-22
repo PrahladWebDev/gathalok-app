@@ -65,7 +65,7 @@ export default function NotificationsScreen({ navigation }) {
           onPress={markAllRead}
           hitSlop={theme.hitSlop}
           accessibilityRole="button"
-          accessibilityLabel="Mark all notifications as read"
+          accessibilityLabel={t('Mark all notifications as read')}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
         >
           <Text style={{ color: theme.colors.accent, fontWeight: '700' }}>✓ Mark all read</Text>
@@ -73,8 +73,8 @@ export default function NotificationsScreen({ navigation }) {
       ) : null}
     >
       <View style={{ flexDirection: 'row', marginBottom: 14 }}>
-        <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip label={`Unread${unreadCount ? ` (${unreadCount})` : ''}`} active={filter === 'unread'} onPress={() => setFilter('unread')} />
+        <Chip label={t('All')} active={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip label={`${t('Unread')}${unreadCount ? ` (${unreadCount})` : ''}`} active={filter === 'unread'} onPress={() => setFilter('unread')} />
       </View>
 
       {status === 'loading' ? (
@@ -84,16 +84,16 @@ export default function NotificationsScreen({ navigation }) {
       ) : notifs.length === 0 ? (
         <EmptyState
           icon={filter === 'unread' ? 'checkmark-done-outline' : 'notifications-outline'}
-          title={filter === 'unread' ? "You're all caught up" : 'No notifications yet'}
-          subtitle={filter === 'unread' ? undefined : "You'll be notified when your stories get approved, receive comments, or you earn achievements."}
-          action={filter === 'unread' ? { label: 'Show all', onPress: () => setFilter('all') } : undefined}
+          title={filter === 'unread' ? t("You're all caught up!") : t('No notifications yet')}
+          subtitle={filter === 'unread' ? undefined : t("You'll be notified when your stories get approved, receive comments, or you earn achievements.")}
+          action={filter === 'unread' ? { label: t('Show all'), onPress: () => setFilter('all') } : undefined}
         />
       ) : (
         notifs.map((n) => (
           <Card
             key={n._id}
             onPress={() => openNotif(n)}
-            accessibilityLabel={`${n.isRead ? '' : 'Unread. '}${n.title}`}
+            accessibilityLabel={`${n.isRead ? '' : `${t('Unread')}. `}${n.title}`}
             style={{
               flexDirection: 'row', marginBottom: 10,
               backgroundColor: n.isRead ? theme.colors.surface : theme.colors.accentSoft,

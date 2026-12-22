@@ -10,7 +10,7 @@ import ErrorState from '../components/ErrorState';
 import EmptyState from '../components/EmptyState';
 import { SkeletonGrid } from '../components/Skeleton';
 import { useTheme } from '../context/ThemeContext';
-import { useT } from '../i18n';
+import { useT, useLanguage } from '../i18n';
 import api from '../api/client';
 import { CATEGORIES } from '../data/categories';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../utils/recentSearches';
@@ -34,6 +34,7 @@ const LENGTHS = [
 export default function ExploreScreen({ navigation, route }) {
   const theme = useTheme();
   const t = useT();
+  const { lang } = useLanguage();
   const [search, setSearch] = useState(route.params?.search || '');
   const [category, setCategory] = useState(route.params?.category || '');
   const [country, setCountry] = useState(route.params?.country || '');
@@ -101,14 +102,14 @@ export default function ExploreScreen({ navigation, route }) {
       }
       if (append) moreBusy.current = false;
     }
-  }, [search, category, country, tag, sort, length]);
+  }, [search, category, country, tag, sort, length, lang]);
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => fetchStories(1, false), search ? 450 : 0);
     return () => clearTimeout(debounceRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, category, country, tag, sort, length]);
+  }, [search, category, country, tag, sort, length, lang]);
 
   const loadMore = () => {
     if (moreBusy.current || loading || page >= pages) return;
@@ -160,7 +161,7 @@ export default function ExploreScreen({ navigation, route }) {
       ) : null}
       {country || tag ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
-          {country ? <Chip label={`📍 ${country}`} active onPress={() => setCountry('')} icon="close" /> : null}
+          {country ? <Chip label={`📍 ${t(country)}`} active onPress={() => setCountry('')} icon="close" /> : null}
           {tag ? <Chip label={`#${tag}`} active onPress={() => setTag('')} icon="close" /> : null}
         </View>
       ) : null}
@@ -171,7 +172,7 @@ export default function ExploreScreen({ navigation, route }) {
         keyExtractor={(c) => c.slug || 'all'}
         renderItem={({ item }) => (
           <Chip
-            label={item.icon ? `${item.icon} ${item.name}` : item.name}
+            label={item.icon ? `${item.icon} ${t(item.name)}` : item.name}
             active={category === item.slug}
             onPress={() => setCategory(category === item.slug ? '' : item.slug)}
           />

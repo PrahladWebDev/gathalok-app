@@ -13,18 +13,20 @@ import { useTheme } from '../context/ThemeContext';
 import useFocusedFetch from '../hooks/useFocusedFetch';
 import api from '../api/client';
 import { getCategory } from '../data/categories';
+import { useT } from '../i18n';
 
 const TABS = [
-  { id: 'readers', label: '📚 Readers' },
-  { id: 'contributors', label: '✍️ Contributors' },
-  { id: 'stories', label: '🔥 Stories' },
+  { id: 'readers', icon: '📚', label: 'Readers' },
+  { id: 'contributors', icon: '✍️', label: 'Contributors' },
+  { id: 'stories', icon: '🔥', label: 'Stories' },
 ];
 
 function RankRow({ index, avatarUrl, name, sub, trailing, onPress }) {
   const theme = useTheme();
+  const t = useT();
   const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : null;
   return (
-    <Card onPress={onPress} accessibilityLabel={`Rank ${index + 1}, ${name}`} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+    <Card onPress={onPress} accessibilityLabel={t('Rank {n}, {name}', { n: index + 1, name })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
       <View style={{ width: 28, alignItems: 'center' }}>
         <Text style={theme.typography.h3}>{medal || index + 1}</Text>
       </View>
@@ -50,6 +52,7 @@ function RankRow({ index, avatarUrl, name, sub, trailing, onPress }) {
 
 export default function LeaderboardScreen({ navigation }) {
   const [tab, setTab] = useState('readers');
+  const t = useT();
   const { data, status, refreshing, refresh, reload } = useFocusedFetch(
     () => api.get('/leaderboard').then((r) => r.data.data || {}),
     []
@@ -58,10 +61,10 @@ export default function LeaderboardScreen({ navigation }) {
   const rows = tab === 'readers' ? data?.topReaders : tab === 'contributors' ? data?.topContributors : data?.topStories;
 
   return (
-    <Screen titleNode={<MagicalTitle title="Leaderboard" subtitle="The most devoted seekers & storytellers" />} scroll refreshing={refreshing} onRefresh={refresh}>
+    <Screen titleNode={<MagicalTitle title={t('Leaderboard')} subtitle={t('The most devoted seekers & storytellers')} />} scroll refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: 'row', marginBottom: 16 }}>
-        {TABS.map((t) => (
-          <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />
+        {TABS.map((tb) => (
+          <Chip key={tb.id} label={`${tb.icon} ${t(tb.label)}`} active={tab === tb.id} onPress={() => setTab(tb.id)} />
         ))}
       </View>
 
@@ -70,25 +73,25 @@ export default function LeaderboardScreen({ navigation }) {
       ) : status === 'error' ? (
         <ErrorState onRetry={reload} />
       ) : !rows || rows.length === 0 ? (
-        <EmptyState icon="trophy-outline" title="Nothing to rank yet" subtitle="Read, write and share tales to appear here." />
+        <EmptyState icon="trophy-outline" title={t('Nothing to rank yet')} subtitle={t('Read, write and share tales to appear here.')} />
       ) : tab === 'readers' ? (
         rows.map((u, i) => (
           <RankRow key={u._id} index={i} avatarUrl={u.avatar?.url} name={u.name}
-            sub={`@${u.username} · ${u.countriesExplored?.length || 0} countries explored`}
-            trailing={<PillBadge label={`${u.storiesRead || 0} read`} tone="accent" />}
+            sub={`@${u.username} · ${t('{n} countries explored', { n: u.countriesExplored?.length || 0 })}`}
+            trailing={<PillBadge label={t('{n} read', { n: u.storiesRead || 0 })} tone="accent" />}
             onPress={(u.role === 'contributor' || u.role === 'admin') ? () => navigation.navigate('PublicProfile', { username: u.username }) : undefined} />
         ))
       ) : tab === 'contributors' ? (
         rows.map((u, i) => (
           <RankRow key={u._id} index={i} avatarUrl={u.avatar?.url} name={u.name}
-            sub={`@${u.username} · ${u.totalLikesReceived || 0} likes received`}
-            trailing={<PillBadge label={`${u.storiesWritten || 0} tales`} tone="accent" />}
+            sub={`@${u.username} · ${t('{n} likes received', { n: u.totalLikesReceived || 0 })}`}
+            trailing={<PillBadge label={t('{n} tales', { n: u.storiesWritten || 0 })} tone="accent" />}
             onPress={() => navigation.navigate('PublicProfile', { username: u.username })} />
         ))
       ) : (
         rows.map((s, i) => (
           <RankRow key={s._id} index={i} avatarUrl={s.coverImage?.url} name={s.title}
-            sub={`${getCategory(s.category)?.icon || ''} ${s.country}`}
+            sub={`${getCategory(s.category)?.icon || ''} ${t(s.country)}`}
             trailing={<PillBadge label={`👁 ${s.views?.toLocaleString() || 0}`} />}
             onPress={() => navigation.navigate('StoryDetail', { slug: s.slug })} />
         ))

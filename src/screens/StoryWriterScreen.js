@@ -11,6 +11,7 @@ import { haptic } from '../utils/haptics';
 import { getBaseURL } from '../api/client';
 import { getToken } from '../utils/secureToken';
 import { writerSession, closeWriter } from '../editor/session';
+import { useT } from '../i18n';
 
 // The writing screen: the website's own editor, full screen, in a web view.
 // It carries its page with it (src/editor/editorHtml.js), so it opens without a
@@ -38,6 +39,7 @@ const colours = (t) => ({
 
 export default function StoryWriterScreen({ navigation }) {
   const theme = useTheme();
+  const t = useT();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const session = useRef(writerSession()).current;
@@ -82,11 +84,11 @@ export default function StoryWriterScreen({ navigation }) {
   const finish = useCallback(() => {
     const go = () => { tell({ type: 'finish' }); askedToLeave.current = setTimeout(goBack, 1500); };      // the last words are handed over first
     if (busy.uploading) {
-      Alert.alert('A picture is still uploading', 'If you leave now, that picture will not be in your story.', [{ text: 'Wait', style: 'cancel' }, { text: 'Leave anyway', style: 'destructive', onPress: go }]);
+      Alert.alert(t('A picture is still uploading'), t('If you leave now, that picture will not be in your story.'), [{ text: t('Wait'), style: 'cancel' }, { text: t('Leave anyway'), style: 'destructive', onPress: go }]);
     } else if (busy.failed) {
-      Alert.alert(busy.failed === 1 ? 'A picture did not upload' : `${busy.failed} pictures did not upload`, 'Press "Try again" on it, or remove it. If you leave now, it will not be in your story.', [{ text: 'Stay', style: 'cancel' }, { text: 'Leave anyway', style: 'destructive', onPress: go }]);
+      Alert.alert(busy.failed === 1 ? t('A picture did not upload') : t('{n} pictures did not upload', { n: busy.failed }), t('Press "Try again" on it, or remove it. If you leave now, it will not be in your story.'), [{ text: t('Stay'), style: 'cancel' }, { text: t('Leave anyway'), style: 'destructive', onPress: go }]);
     } else go();
-  }, [busy, tell, goBack]);
+  }, [busy, tell, goBack, t]);
 
   // the phone's own back button does the same as "Done"
   const finishRef = useRef(finish); finishRef.current = finish;
@@ -106,27 +108,27 @@ export default function StoryWriterScreen({ navigation }) {
     else if (m.type === 'filled') {
       if (m.error) { haptic.error(); toast(m.error, 'error', 4000); return; }
       haptic.success(); setNotes(m.notes || []); session?.onFilled?.(m); toast('Your tale is here. Check it, then press Done.', 'success', 4000);
-    } else if (m.type === 'cover') { session?.onCover?.(m); if (m.error) setNotes((n) => [...n, `The cover could not be uploaded. ${m.error}`]); }
+    } else if (m.type === 'cover') { session?.onCover?.(m); if (m.error) setNotes((n) => [...n, `${t('The cover could not be uploaded.')} ${m.error}`]); }
   };
   const restart = () => { setOpen(false); setVersion((v) => v + 1); };
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <View style={{ paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.ink.line }}>
-        <IconButton name="chevron-back" label="Back to the form" onPress={finish} />
+        <IconButton name="chevron-back" label={t('Back to the form')} onPress={finish} />
         <View style={{ flex: 1, paddingHorizontal: 4 }}>
-          <Text style={theme.typography.h4} numberOfLines={1}>{session?.title || 'Your tale'}</Text>
+          <Text style={theme.typography.h4} numberOfLines={1}>{session?.title || t('Your tale')}</Text>
           <Text style={[theme.typography.caption, busy.failed && !busy.uploading ? { color: theme.colors.danger } : null]} accessibilityLiveRegion="polite" numberOfLines={1}>
-            {busy.uploading ? `Uploading ${busy.uploading} ${busy.uploading === 1 ? 'picture' : 'pictures'}…` : busy.failed ? 'A picture did not upload' : words === null ? ' ' : `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`}
+            {busy.uploading ? t(busy.uploading === 1 ? 'Uploading {n} picture' : 'Uploading {n} pictures', { n: busy.uploading }) : busy.failed ? t('A picture did not upload') : words === null ? ' ' : t(words === 1 ? '{n} word' : '{n} words', { n: words.toLocaleString() })}
           </Text>
         </View>
-        <IconButton name={theme.mode === 'dark' ? 'sunny-outline' : 'moon-outline'} label={theme.mode === 'dark' ? 'Light theme' : 'Dark theme'} onPress={theme.toggleMode} />
-        <Button title="Done" size="sm" onPress={finish} style={{ marginLeft: 4, marginRight: 4 }} />
+        <IconButton name={theme.mode === 'dark' ? 'sunny-outline' : 'moon-outline'} label={theme.mode === 'dark' ? t('Light theme') : t('Dark theme')} onPress={theme.toggleMode} />
+        <Button title={t('Done')} size="sm" onPress={finish} style={{ marginLeft: 4, marginRight: 4 }} />
       </View>
       {notes.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', padding: 12, backgroundColor: theme.colors.dangerSoft }}>
           <View style={{ flex: 1 }}>{notes.map((n) => <Text key={n} style={[theme.typography.body, { fontSize: 14, lineHeight: 20 }]}>{n}</Text>)}</View>
-          <IconButton name="close" size={18} label="Hide this message" onPress={() => setNotes([])} />
+          <IconButton name="close" size={18} label={t('Hide this message')} onPress={() => setNotes([])} />
         </View>
       ) : null}
       <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: theme.colors.surface }}>

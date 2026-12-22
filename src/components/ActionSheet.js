@@ -4,6 +4,7 @@ import Icon from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { haptic } from '../utils/haptics';
+import { useT } from '../i18n';
 
 // Bottom sheet of actions. Replaces multi-button Alert.alert calls, which
 // Android silently truncates to three buttons, and the hand-rolled absolute
@@ -11,14 +12,16 @@ import { haptic } from '../utils/haptics';
 //
 //   <ActionSheet visible title="Add photo" onClose={...}
 //     actions={[{ label, icon, onPress, destructive?, subtitle? }]} />
-export default function ActionSheet({ visible, title, subtitle, actions = [], onClose, cancelLabel = 'Cancel', children }) {
+export default function ActionSheet({ visible, title, subtitle, actions = [], onClose, cancelLabel: givenCancel, children }) {
   const theme = useTheme();
+  const t = useT();
+  const cancelLabel = givenCancel || t('Cancel');
   const insets = useSafeAreaInsets();
   const styles = makeStyles(theme);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.container}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close">
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('Close')}>
           <View style={styles.backdrop} />
         </Pressable>
         <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>

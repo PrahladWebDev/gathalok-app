@@ -15,6 +15,7 @@ import { SkeletonList } from '../components/Skeleton';
 import { useTheme } from '../context/ThemeContext';
 import useFocusedFetch from '../hooks/useFocusedFetch';
 import api from '../api/client';
+import { useT, useLanguage } from '../i18n';
 
 const EMPTY = () => ({ items: [], page: 0, pages: 1, loading: false });
 const hasProfile = (u) => u?.role === 'contributor' || u?.role === 'admin';
@@ -40,6 +41,7 @@ function Avatar({ user, size }) {
 
 function UserRow({ u, onOpen, onToggle }) {
   const theme = useTheme();
+  const t = useT();
   const linkable = hasProfile(u);
   const info = (
     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
@@ -55,7 +57,7 @@ function UserRow({ u, onOpen, onToggle }) {
     <Card style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
       {linkable ? (
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.8} accessibilityRole="button"
-          accessibilityLabel={`Open ${u.name}'s profile`} onPress={() => onOpen(u.username)}>
+          accessibilityLabel={t('Open the profile of {name}', { name: u.name })} onPress={() => onOpen(u.username)}>
           {info}
         </TouchableOpacity>
       ) : info}
@@ -68,6 +70,8 @@ function UserRow({ u, onOpen, onToggle }) {
 
 export default function PublicProfileScreen({ navigation, route }) {
   const theme = useTheme();
+  const t = useT();
+  const { lang } = useLanguage();
   const { username } = route.params;
   const [tab, setTab] = useState('stories');
   const [lists, setLists] = useState({ stories: EMPTY(), followers: EMPTY(), following: EMPTY() });
@@ -137,7 +141,7 @@ export default function PublicProfileScreen({ navigation, route }) {
 
   const back = (
     <View style={{ paddingHorizontal: theme.layout.screenPadding, marginBottom: 6, alignItems: 'flex-start' }}>
-      <IconButton name="chevron-back" label="Back" variant="soft" onPress={() => navigation.goBack()} />
+      <IconButton name="chevron-back" label={t('Back')} variant="soft" onPress={() => navigation.goBack()} />
     </View>
   );
 
@@ -154,17 +158,17 @@ export default function PublicProfileScreen({ navigation, route }) {
     return (
       <Screen scroll tabInset={false}>
         {back}
-        <ErrorState title="Profile not found" message="This storyteller doesn't exist or is no longer active." icon="planet-outline" onRetry={reload} />
+        <ErrorState title={t('Profile not found')} message={t("This storyteller doesn't exist or is no longer active.")} icon="planet-outline" onRetry={reload} />
       </Screen>
     );
   }
 
-  const joined = new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const joined = new Date(profile.createdAt).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', year: 'numeric' });
   const cur = lists[tab];
   const TABS = [
-    { id: 'stories', label: `Stories (${profile.publishedCount})` },
-    { id: 'followers', label: `Followers (${profile.followersCount})` },
-    { id: 'following', label: `Following (${profile.followingCount})` },
+    { id: 'stories', label: `${t('Stories')} (${profile.publishedCount})` },
+    { id: 'followers', label: `${t('Followers')} (${profile.followersCount})` },
+    { id: 'following', label: `${t('Following')} (${profile.followingCount})` },
   ];
 
   const Stat = ({ value, label, onPress }) => (
@@ -184,23 +188,23 @@ export default function PublicProfileScreen({ navigation, route }) {
         <Text style={[theme.typography.h2, { marginTop: 12, textAlign: 'center' }]}>{profile.name}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
           <Text style={theme.typography.bodyMuted}>@{profile.username}</Text>
-          <PillBadge label={profile.role === 'admin' ? 'Admin' : 'Contributor'} tone="accent" style={{ marginLeft: 8 }} />
+          <PillBadge label={profile.role === 'admin' ? t('Admin') : t('Contributor')} tone="accent" style={{ marginLeft: 8 }} />
         </View>
         {profile.bio ? <Text style={[theme.typography.body, { textAlign: 'center', marginTop: 10 }]}>{profile.bio}</Text> : null}
         <Text style={[theme.typography.caption, { marginTop: 8 }]}>
-          {profile.country ? `📍 ${profile.country} · ` : ''}Joined {joined}
+          {profile.country ? `📍 ${t(profile.country)} · ` : ''}{t('Joined {date}', { date: joined })}
         </Text>
 
         <View style={{ flexDirection: 'row', width: '100%', marginTop: 18 }}>
-          <Stat value={profile.publishedCount} label="Stories" onPress={() => setTab('stories')} />
-          <Stat value={profile.followersCount} label="Followers" onPress={() => setTab('followers')} />
-          <Stat value={profile.followingCount} label="Following" onPress={() => setTab('following')} />
-          <Stat value={profile.likesReceived} label="Likes" />
+          <Stat value={profile.publishedCount} label={t('Stories')} onPress={() => setTab('stories')} />
+          <Stat value={profile.followersCount} label={t('Followers')} onPress={() => setTab('followers')} />
+          <Stat value={profile.followingCount} label={t('Following')} onPress={() => setTab('following')} />
+          <Stat value={profile.likesReceived} label={t('Likes')} />
         </View>
 
         <View style={{ marginTop: 18 }}>
           {profile.isSelf ? (
-            <Button title="Back to my dashboard" variant="outline" size="sm" onPress={() => navigation.navigate('Main', { screen: 'ProfileTab' })} />
+            <Button title={t('Back to my dashboard')} variant="outline" size="sm" onPress={() => navigation.navigate('Main', { screen: 'ProfileTab' })} />
           ) : (
             <FollowButton userId={profile._id} initialFollowing={profile.isFollowing} onChange={onProfileFollow} />
           )}
@@ -215,7 +219,7 @@ export default function PublicProfileScreen({ navigation, route }) {
 
       {tab === 'stories' ? (
         cur.items.length === 0 && !cur.loading ? (
-          <EmptyState icon="book-outline" title="No published stories yet" compact />
+          <EmptyState icon="book-outline" title={t('No published stories yet')} compact />
         ) : (
           cur.items.map((s) => (
             <View key={s._id} style={{ marginBottom: 10 }}>
@@ -225,7 +229,7 @@ export default function PublicProfileScreen({ navigation, route }) {
         )
       ) : cur.items.length === 0 && !cur.loading ? (
         <EmptyState icon="people-outline" compact
-          title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'} />
+          title={tab === 'followers' ? t('No followers yet') : t('Not following anyone yet')} />
       ) : (
         cur.items.map((u) => <UserRow key={u._id} u={u} onOpen={openProfile} onToggle={onRowToggle} />)
       )}
@@ -233,7 +237,7 @@ export default function PublicProfileScreen({ navigation, route }) {
       {cur.loading ? <SkeletonList count={2} /> : null}
 
       {!cur.loading && cur.page > 0 && cur.page < cur.pages ? (
-        <Button title="Load more" variant="outline" onPress={() => loadMore(tab)} style={{ marginTop: 6 }} />
+        <Button title={t('Load more')} variant="outline" onPress={() => loadMore(tab)} style={{ marginTop: 6 }} />
       ) : null}
     </Screen>
   );

@@ -25,7 +25,7 @@ import { storyBlocks, blocksToWords, readingMinutes } from '../utils/storyHtml';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { useT } from '../i18n';
+import { useT, useLanguage } from '../i18n';
 import api from '../api/client';
 import { getCategory } from '../data/categories';
 import { haptic } from '../utils/haptics';
@@ -69,6 +69,7 @@ function ReadingText({ text, style, scale = 1 }) {
 
 function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId, currentUserId, depth = 0 }) {
   const theme = useTheme();
+  const t = useT();
   const toast = useToast();
   const mine = currentUserId && comment.author?._id === currentUserId;
   const isReply = depth > 0;
@@ -152,7 +153,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={theme.typography.h4}>{comment.author?.name || 'Anonymous'}</Text>
+          <Text style={theme.typography.h4}>{comment.author?.name || t('Anonymous')}</Text>
           <Text style={theme.typography.small}>{new Date(comment.createdAt).toLocaleDateString()}</Text>
         </View>
         <Text style={[theme.typography.body, { marginTop: 2 }]}>{comment.content}</Text>
@@ -161,7 +162,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
             onPress={() => onLike(comment._id)}
             hitSlop={theme.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel={`Like comment, ${comment.likeCount || 0} likes`}
+            accessibilityLabel={t('Like comment, {n} likes', { n: comment.likeCount || 0 })}
             style={{ marginRight: 16, minHeight: 32, justifyContent: 'center' }}
           >
             <Text style={theme.typography.small}>♥ {comment.likeCount || 0}</Text>
@@ -174,7 +175,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
               }}
               hitSlop={theme.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel={showReplyBox ? 'Cancel reply' : 'Reply to comment'}
+              accessibilityLabel={showReplyBox ? t('Cancel reply') : t('Reply to comment')}
               style={{ marginRight: 16, minHeight: 32, justifyContent: 'center' }}
             >
               <Text style={theme.typography.small}>{showReplyBox ? 'Cancel' : '↩ Reply'}</Text>
@@ -185,17 +186,17 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
               onPress={() => onDelete(comment._id)}
               hitSlop={theme.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel="Delete comment"
+              accessibilityLabel={t('Delete comment')}
               style={{ marginRight: 16, minHeight: 32, justifyContent: 'center' }}
             >
-              <Text style={[theme.typography.small, { color: theme.colors.danger }]}>Delete</Text>
+              <Text style={[theme.typography.small, { color: theme.colors.danger }]}>{t('Delete')}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               onPress={() => onReport(comment._id, 'comment')}
               hitSlop={theme.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel="Report comment"
+              accessibilityLabel={t('Report comment')}
               style={{ minHeight: 32, justifyContent: 'center' }}
             >
               <Text style={theme.typography.small}>⚑ Report</Text>
@@ -209,7 +210,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
             disabled={loadingReplies}
             hitSlop={theme.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel={showReplies ? 'Hide replies' : `Show ${replyCount} replies`}
+            accessibilityLabel={showReplies ? t('Hide replies') : t('Show {n} replies', { n: replyCount })}
             style={{ minHeight: 32, justifyContent: 'center' }}
           >
             <Text style={[theme.typography.small, { color: theme.colors.accent }]}>
@@ -222,7 +223,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 6 }}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <Input
-                placeholder="Write a reply…"
+                placeholder={t('Write a reply…')}
                 value={replyText}
                 onChangeText={setReplyText}
                 autoFocus
@@ -232,7 +233,7 @@ function CommentItem({ comment, onLike, onDelete, onReport, requireAuth, storyId
             {replyLoading ? (
               <ActivityIndicator color={theme.colors.accent} />
             ) : (
-              <IconButton name="send" label="Post reply" variant="filled" onPress={submitReply} />
+              <IconButton name="send" label={t('Post reply')} variant="filled" onPress={submitReply} />
             )}
           </View>
         ) : null}
@@ -263,6 +264,10 @@ export default function StoryDetailScreen({ route, navigation }) {
   const { slug } = route.params;
   const theme = useTheme();
   const t = useT();
+  const { lang: appLang } = useLanguage();
+  // The language this tale is read in. null = the app's language; the switch under the title sets it.
+  const [taleLang, setTaleLang] = useState(null);
+  const readLang = taleLang || appLang;
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const toast = useToast();
@@ -354,7 +359,7 @@ export default function StoryDetailScreen({ route, navigation }) {
     setError(false);
     setOfflineCopy(false);
     try {
-      const res = await api.get(`/stories/${slug}`);
+      const res = await api.get(`/stories/${slug}`, { params: { lang: readLang } });
       const s = res.data.data;
       applyStory(s);
 
@@ -387,7 +392,7 @@ export default function StoryDetailScreen({ route, navigation }) {
     } finally {
       setLoading(false);
     }
-  }, [slug, user, applyStory, loadComments]);
+  }, [slug, user, applyStory, loadComments, readLang]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -586,7 +591,7 @@ export default function StoryDetailScreen({ route, navigation }) {
           ) : null}
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
-            {category ? <PillBadge label={`${category.icon} ${category.name}`} tone="accent" style={{ marginRight: 8, marginBottom: 4 }} /> : null}
+            {category ? <PillBadge label={`${category.icon} ${t(category.name)}`} tone="accent" style={{ marginRight: 8, marginBottom: 4 }} /> : null}
             {story.isFeatured ? <PillBadge label={`⭐ ${t('Featured')}`} style={{ marginRight: 8, marginBottom: 4 }} /> : null}
             {saved ? <PillBadge label={`⬇ ${t('Offline')}`} style={{ marginBottom: 4 }} /> : null}
           </View>
@@ -596,13 +601,39 @@ export default function StoryDetailScreen({ route, navigation }) {
             <Text style={[theme.typography.bodyMuted, { marginTop: 4 }]}>{t('Also known as')}: {story.alternativeNames.join(', ')}</Text>
           ) : null}
 
+          {/* Read this tale in its other language. Shown only when both exist. */}
+          {story.availableLanguages?.length > 1 ? (
+            <View style={{ flexDirection: 'row', alignSelf: 'flex-start', marginTop: 12, padding: 3, borderRadius: 999, borderWidth: theme.border.width, borderColor: theme.colors.border }} accessibilityRole="tablist">
+              {story.availableLanguages.map((l) => {
+                const on = (story.language || story.originalLanguage) === l;
+                return (
+                  <TouchableOpacity
+                    key={l}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => { if (!on) { haptic.select(); setTaleLang(l); } }}
+                    style={{ paddingVertical: 5, paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? theme.colors.accent : 'transparent' }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: on ? theme.colors.onAccent : theme.colors.textMuted }}>{l === 'hi' ? 'हिन्दी' : 'English'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+          {story.isFallback ? (
+            <Text style={[theme.typography.small, { marginTop: 8 }]}>{readLang === 'hi' ? 'हिन्दी में अभी उपलब्ध नहीं — English दिखा रहे हैं' : 'Not available in English yet — showing हिन्दी'}</Text>
+          ) : null}
+          {story.translationOutdated && story.language !== story.originalLanguage ? (
+            <Text style={[theme.typography.small, { marginTop: 8, color: theme.colors.danger }]}>{t('The original story was updated after this translation was made.')}</Text>
+          ) : null}
+
           {story.contributor ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
               <TouchableOpacity
                 style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${story.contributor.name}'s profile`}
+                accessibilityLabel={t('Open the profile of {name}', { name: story.contributor.name })}
                 onPress={() => story.contributor.username && navigation.navigate('PublicProfile', { username: story.contributor.username })}
               >
                 <View style={{
@@ -628,7 +659,7 @@ export default function StoryDetailScreen({ route, navigation }) {
           {/* Facts row */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 }}>
             {[
-              ['location-dot', story.country],
+              ['location-dot', t(story.country)],
               ['eye', `${(story.views || 0).toLocaleString()} ${t('views')}`],
               ['clock', t('{n} min read', { n: readingMinutes(words) })],
             ].map(([fa, label]) => (
@@ -801,7 +832,7 @@ export default function StoryDetailScreen({ route, navigation }) {
           {/* Related */}
           {related.length > 0 ? (
             <>
-              <Text style={[theme.typography.h2, { marginTop: 28, marginBottom: 12 }]}>{t('More from {place}', { place: story.country })}</Text>
+              <Text style={[theme.typography.h2, { marginTop: 28, marginBottom: 12 }]}>{t('More from {place}', { place: t(story.country) })}</Text>
               {related.map((s) => (
                 <StoryCard key={s._id} story={s} onPress={() => navigation.push('StoryDetail', { slug: s.slug })} />
               ))}

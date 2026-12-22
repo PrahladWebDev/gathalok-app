@@ -104,10 +104,10 @@ export default function BookmarksScreen({ navigation }) {
       setNewCollectionName('');
       setCreating(false);
       haptic.success();
-      toast(`Collection "${name}" created.`);
+      toast(t('Collection "{name}" created.', { name }));
     } catch (err) {
       haptic.error();
-      toast(err.message || 'Failed to create collection.', 'error');
+      toast(err.message || t('Failed to create collection.'), 'error');
     }
   };
 
@@ -122,7 +122,7 @@ export default function BookmarksScreen({ navigation }) {
       setMoveTarget(null);
       setMoveNewName('');
       haptic.success();
-      toast(`Moved to ${collection}.`);
+      toast(t('Moved to {name}.', { name: collection === ALL ? t(ALL) : collection }));
     } catch (err) {
       haptic.error();
       toast('Failed to move bookmark.', 'error');
@@ -152,41 +152,41 @@ export default function BookmarksScreen({ navigation }) {
         {collections.map((c) => (
           <Chip
             key={c}
-            label={`${c === ALL ? '🔖' : '📁'} ${c} (${countIn(c)})`}
+            label={`${c === ALL ? '🔖' : '📁'} ${c === ALL ? t(ALL) : c} (${countIn(c)})`}
             active={active === c}
             onPress={() => setActive(c)}
             style={{ marginBottom: 8 }}
           />
         ))}
         {!creating ? (
-          <Chip label="New Collection" icon="add" onPress={() => setCreating(true)} style={{ marginBottom: 8 }} />
+          <Chip label={t('New Collection')} icon="add" onPress={() => setCreating(true)} style={{ marginBottom: 8 }} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10, width: '100%' }}>
             <TextInput
               value={newCollectionName}
               onChangeText={setNewCollectionName}
-              placeholder="Collection name"
+              placeholder={t('Collection name')}
               placeholderTextColor={theme.colors.textFaint}
               autoFocus
               returnKeyType="done"
               onSubmitEditing={createCollection}
-              accessibilityLabel="New collection name"
+              accessibilityLabel={t('New collection name')}
               style={inputStyle}
             />
             <TouchableOpacity
               onPress={createCollection}
               hitSlop={theme.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel="Create collection"
+              accessibilityLabel={t('Create collection')}
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
             >
-              <Text style={{ color: theme.colors.accent, fontWeight: '700' }}>Create</Text>
+              <Text style={{ color: theme.colors.accent, fontWeight: '700' }}>{t('Create')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => { setCreating(false); setNewCollectionName(''); }}
               hitSlop={theme.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel={t('Cancel')}
               style={{ minHeight: 44, minWidth: 40, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="close" size={18} color={theme.colors.textFaint} />
@@ -218,19 +218,19 @@ export default function BookmarksScreen({ navigation }) {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon="bookmark-outline"
-          title={active === ALL ? 'No bookmarks yet' : 'Collection is empty'}
-          subtitle={active === ALL ? 'Tap the bookmark icon on any story to save it here.' : 'Move bookmarks here from other collections.'}
+          title={active === ALL ? t('No bookmarks yet') : t('Collection is empty')}
+          subtitle={active === ALL ? t('Tap the bookmark icon on any story to save it here.') : t('Move bookmarks here from other collections.')}
           action={active === ALL
-            ? { label: 'Explore stories', onPress: () => navigation.navigate('ExploreTab') }
-            : { label: 'Show all bookmarks', onPress: () => setActive(ALL) }}
+            ? { label: t('Explore stories'), onPress: () => navigation.navigate('ExploreTab') }
+            : { label: t('Show all bookmarks'), onPress: () => setActive(ALL) }}
         />
       ) : (
         filtered.map((b) => b.story ? (
           <View key={b._id} style={{ marginBottom: 4 }}>
             <StoryCard story={b.story} size="compact" onPress={() => navigation.navigate('StoryDetail', { slug: b.story.slug })} />
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -6, marginBottom: 8 }}>
-              <RowAction icon="folder-outline" label="Move" onPress={() => setMoveTarget(b.story._id)} />
-              <RowAction icon="close-circle-outline" label="Remove" danger onPress={() => removeBookmark(b.story._id)} />
+              <RowAction icon="folder-outline" label={t('Move')} onPress={() => setMoveTarget(b.story._id)} />
+              <RowAction icon="close-circle-outline" label={t('Remove')} danger onPress={() => removeBookmark(b.story._id)} />
             </View>
           </View>
         ) : null)
@@ -238,10 +238,10 @@ export default function BookmarksScreen({ navigation }) {
 
       <ActionSheet
         visible={!!moveTarget}
-        title="Move to collection"
+        title={t('Move to collection')}
         onClose={() => { setMoveTarget(null); setMoveNewName(''); }}
         actions={collections.map((c) => ({
-          label: c,
+          label: c === ALL ? t(ALL) : c,
           icon: c === ALL ? 'bookmark-outline' : 'folder-outline',
           onPress: () => moveBookmark(moveTarget, c),
         }))}
@@ -249,11 +249,11 @@ export default function BookmarksScreen({ navigation }) {
         <TextInput
           value={moveNewName}
           onChangeText={setMoveNewName}
-          placeholder="Or type a new collection name…"
+          placeholder={t('Or type a new collection name…')}
           placeholderTextColor={theme.colors.textFaint}
           returnKeyType="done"
           onSubmitEditing={() => moveBookmark(moveTarget, moveNewName.trim())}
-          accessibilityLabel="New collection name"
+          accessibilityLabel={t('New collection name')}
           style={[inputStyle, { flex: 0, marginTop: 8, backgroundColor: theme.colors.bg }]}
         />
       </ActionSheet>

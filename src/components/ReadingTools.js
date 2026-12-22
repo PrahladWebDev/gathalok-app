@@ -3,10 +3,12 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import Icon from './Icon';
 import { useTheme } from '../context/ThemeContext';
 import { haptic } from '../utils/haptics';
+import { useT } from '../i18n';
 
 // Reading time, text size, light / dark, and the parts of a long tale.
-function Tool({ label, onPress, disabled, children }) {
+function Tool({ label: en, onPress, disabled, children }) {
   const theme = useTheme();
+  const label = useT()(en);
   return (
     <TouchableOpacity onPress={() => { haptic.select(); onPress(); }} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} activeOpacity={0.7}
       style={{ width: 46, height: 44, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1, borderLeftWidth: 1, borderLeftColor: theme.ink.line }}>

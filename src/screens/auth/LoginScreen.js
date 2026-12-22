@@ -8,9 +8,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { haptic } from '../../utils/haptics';
+import { useT } from '../../i18n';
 
 export default function LoginScreen({ navigation }) {
   const theme = useTheme();
+  const t = useT();
   const toast = useToast();
   const { login, resendVerification } = useAuth();
   const [email, setEmail] = useState('');
@@ -22,7 +24,7 @@ export default function LoginScreen({ navigation }) {
   const passwordRef = useRef(null);
 
   const submit = async () => {
-    if (!email.trim() || !password) { haptic.warning(); setError('Enter your email and password.'); return; }
+    if (!email.trim() || !password) { haptic.warning(); setError(t('Enter your email and password.')); return; }
     setError('');
     setNotVerifiedEmail(null);
     setLoading(true);
@@ -33,7 +35,7 @@ export default function LoginScreen({ navigation }) {
       navigation.getParent()?.goBack();
     } catch (err) {
       haptic.error();
-      setError(err.message || 'Login failed');
+      setError(err.message || t('Login failed'));
       if (err.notVerified) setNotVerifiedEmail(err.email || email.trim());
     } finally {
       setLoading(false);
@@ -45,9 +47,9 @@ export default function LoginScreen({ navigation }) {
     setResending(true);
     try {
       const data = await resendVerification(notVerifiedEmail);
-      toast(data.message || 'Verification email sent!');
+      toast(data.message || t('Verification email sent!'));
     } catch (err) {
-      toast(err.message || 'Failed to resend verification email', 'error');
+      toast(err.message || t('Failed to resend verification email'), 'error');
     } finally {
       setResending(false);
     }
@@ -58,16 +60,16 @@ export default function LoginScreen({ navigation }) {
       <FadeInUp distance={12}>
         <View style={{ alignItems: 'center', marginTop: 40, marginBottom: 24 }}>
           <Text style={[theme.typography.display, { color: theme.colors.accent }]}>॥ GathaLok ॥</Text>
-          <Text style={[theme.typography.h2, { marginTop: 18 }]}>Welcome Back</Text>
+          <Text style={[theme.typography.h2, { marginTop: 18 }]}>{t('Welcome Back')}</Text>
           <Text style={[theme.typography.bodyMuted, { marginTop: 4, textAlign: 'center' }]}>
-            Sign in to continue exploring world folklore
+            {t('Sign in to continue exploring world folklore')}
           </Text>
         </View>
       </FadeInUp>
 
       <FadeInUp delay={90} distance={16}>
         <Input
-          label="Email"
+          label={t('Email')}
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
@@ -83,7 +85,7 @@ export default function LoginScreen({ navigation }) {
         />
         <Input
           ref={passwordRef}
-          label="Password"
+          label={t('Password')}
           value={password}
           onChangeText={setPassword}
           placeholder="••••••••"
@@ -101,10 +103,10 @@ export default function LoginScreen({ navigation }) {
             onPress={() => navigation.navigate('ForgotPassword')}
             hitSlop={theme.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel="Forgot password"
+            accessibilityLabel={t('Forgot password')}
             style={{ minHeight: 32, justifyContent: 'center' }}
           >
-            <Text style={[theme.typography.caption, { color: theme.colors.accent, fontWeight: '600' }]}>Forgot password?</Text>
+            <Text style={[theme.typography.caption, { color: theme.colors.accent, fontWeight: '600' }]}>{t('Forgot password?')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -117,31 +119,31 @@ export default function LoginScreen({ navigation }) {
                 disabled={resending}
                 hitSlop={theme.hitSlop}
                 accessibilityRole="button"
-                accessibilityLabel="Resend verification email"
+                accessibilityLabel={t('Resend verification email')}
                 style={{ minHeight: 32, justifyContent: 'center', marginTop: 4 }}
               >
                 <Text style={[theme.typography.caption, { color: theme.colors.accent, fontWeight: '700', textDecorationLine: 'underline' }]}>
-                  {resending ? 'Sending…' : 'Resend verification email'}
+                  {resending ? t('Sending…') : t('Resend verification email')}
                 </Text>
               </TouchableOpacity>
             ) : null}
           </View>
         ) : null}
 
-        <Button title={loading ? 'Please wait…' : 'Sign In'} onPress={submit} loading={loading} style={{ marginTop: 6 }} />
+        <Button title={loading ? t('Please wait…') : t('Sign In')} onPress={submit} loading={loading} style={{ marginTop: 6 }} />
       </FadeInUp>
 
       <FadeInUp delay={180} distance={16}>
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 }}>
-          <Text style={theme.typography.bodyMuted}>Don't have an account? </Text>
+          <Text style={theme.typography.bodyMuted}>{t("Don't have an account?")}{' '}</Text>
           <TouchableOpacity
             onPress={() => navigation.navigate('Register')}
             hitSlop={theme.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel="Create a free account"
+            accessibilityLabel={t('Create a free account')}
             style={{ minHeight: 44, justifyContent: 'center' }}
           >
-            <Text style={[theme.typography.body, { color: theme.colors.accent, fontWeight: '700' }]}>Join free</Text>
+            <Text style={[theme.typography.body, { color: theme.colors.accent, fontWeight: '700' }]}>{t('Join free')}</Text>
           </TouchableOpacity>
         </View>
       </FadeInUp>

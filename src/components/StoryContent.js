@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { sliceSegs } from '../utils/storyFormat';
 import { storyBlocks } from '../utils/storyHtml';
 import PictureZoom from './PictureZoom';
+import { useT } from '../i18n';
 
 // Draws a story, old or new, with everything the editor can make: headings,
 // colours, lists, quotes, verses, tables, videos and pictures.
@@ -54,10 +55,11 @@ function Segs({ segs, look }) {
 
 function Picture({ b, width, onZoom }) {
   const theme = useTheme();
+  const t = useT();
   const ratio = useImageRatio(b.url);
   return (
     <View style={{ width }}>
-      <TouchableOpacity activeOpacity={0.9} onPress={() => onZoom(b)} accessibilityRole="imagebutton" accessibilityLabel={b.caption ? `${b.caption}. Open the picture` : 'Open the picture'}>
+      <TouchableOpacity activeOpacity={0.9} onPress={() => onZoom(b)} accessibilityRole="imagebutton" accessibilityLabel={b.caption ? `${b.caption}. ${t('Open the picture')}` : t('Open the picture')}>
         <Image source={{ uri: b.url }} style={{ width, aspectRatio: ratio || 1.5, borderRadius: theme.radius.md, backgroundColor: theme.colors.surfaceAlt }} contentFit="cover" transition={150} />
       </TouchableOpacity>
       {b.caption ? <Text style={[theme.typography.small, { marginTop: 6, textAlign: 'center', lineHeight: 16 }]}>{b.caption}</Text> : null}
@@ -180,12 +182,13 @@ function Table({ b, W, look }) {
 
 function Video({ id, W }) {
   const theme = useTheme();
+  const t = useT();
   return (
-    <TouchableOpacity activeOpacity={0.85} onPress={() => openLink(`https://www.youtube.com/watch?v=${id}`)} accessibilityRole="button" accessibilityLabel="Play the video on YouTube" style={{ borderRadius: theme.radius.md, overflow: 'hidden', backgroundColor: '#000' }}>
+    <TouchableOpacity activeOpacity={0.85} onPress={() => openLink(`https://www.youtube.com/watch?v=${id}`)} accessibilityRole="button" accessibilityLabel={t('Play the video on YouTube')} style={{ borderRadius: theme.radius.md, overflow: 'hidden', backgroundColor: '#000' }}>
       <Image source={{ uri: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }} style={{ width: W, aspectRatio: 16 / 9 }} contentFit="cover" />
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: 30, paddingVertical: 10, paddingHorizontal: 18 }}>
-          <Icon name="play" size={18} color="#fff" /><Text style={{ color: '#fff', marginLeft: 8, fontWeight: '700' }}>Watch on YouTube</Text>
+          <Icon name="play" size={18} color="#fff" /><Text style={{ color: '#fff', marginLeft: 8, fontWeight: '700' }}>{t('Watch on YouTube')}</Text>
         </View>
       </View>
     </TouchableOpacity>

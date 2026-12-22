@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Modal, View, Text, Animated, PanResponder, TouchableOpacity, useWindowDimensions, StatusBar } from 'react-native';
 import Icon from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useT } from '../i18n';
 
 // A picture over the whole screen. Pinch to make it bigger, drag to move it,
 // tap twice to jump in and out, and tap once or go back to close it.
@@ -9,6 +10,7 @@ const MAX = 4;
 const far = (t) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
 
 export default function PictureZoom({ picture, onClose }) {
+  const t = useT();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scale = useRef(new Animated.Value(1)).current;
@@ -55,12 +57,12 @@ export default function PictureZoom({ picture, onClose }) {
       <StatusBar barStyle="light-content" />
       <View style={{ flex: 1, backgroundColor: 'rgba(6,4,14,0.96)' }}>
         {picture ? (
-          <View {...hands.panHandlers} style={{ flex: 1, justifyContent: 'center' }} accessible accessibilityRole="image" accessibilityLabel={picture.caption || 'Picture'}>
+          <View {...hands.panHandlers} style={{ flex: 1, justifyContent: 'center' }} accessible accessibilityRole="image" accessibilityLabel={picture.caption || t('Picture')}>
             <Animated.Image source={{ uri: picture.url }} resizeMode="contain" style={{ width, height: height * 0.8, transform: [{ translateX: x }, { translateY: y }, { scale }] }} />
           </View>
         ) : null}
         {picture?.caption ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 20, textAlign: 'center', color: '#E6E0D0', fontSize: 14, lineHeight: 20 }}>{picture.caption}</Text> : null}
-        <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: insets.top + 10, right: 14, width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
+        <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Close')} style={{ position: 'absolute', top: insets.top + 10, right: 14, width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
           <Icon name="close" size={24} color="#fff" />
         </TouchableOpacity>
       </View>

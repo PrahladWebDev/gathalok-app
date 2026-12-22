@@ -11,6 +11,7 @@ import useFocusedFetch from '../hooks/useFocusedFetch';
 import api from '../api/client';
 import { COUNTRIES, getCountryColor } from '../data/countries';
 import REALM_IMAGES from '../data/countryImages';
+import { useT } from '../i18n';
 
 // Tile-grid "map" instead of a literal geographic map — every country is a
 // photo tile (landmark as the background, flag + name + live story count on
@@ -18,6 +19,7 @@ import REALM_IMAGES from '../data/countryImages';
 // with no dev build, no Google Maps API key, and no native config.
 export default function MapScreen({ navigation }) {
   const theme = useTheme();
+  const t = useT();
   const { data: counts, status, refreshing, refresh, reload } = useFocusedFetch(
     () => api.get('/countries/stats').then((r) => {
       const map = {}; // { "India": 12, ... }
@@ -30,7 +32,7 @@ export default function MapScreen({ navigation }) {
   const sorted = [...COUNTRIES].sort((a, b) => ((counts || {})[b.name] || 0) - ((counts || {})[a.name] || 0));
 
   return (
-    <Screen titleNode={<MagicalTitle title="Realms" subtitle="Every region GathaLok has reached" />} scroll refreshing={refreshing} onRefresh={refresh}>
+    <Screen titleNode={<MagicalTitle title={t('Realms')} subtitle={t('Every region GathaLok has reached')} />} scroll refreshing={refreshing} onRefresh={refresh}>
       {status === 'loading' ? (
         <SkeletonGrid count={10} />
       ) : status === 'error' ? (
@@ -79,7 +81,7 @@ export default function MapScreen({ navigation }) {
                 <View style={{ flex: 1, padding: 10, justifyContent: 'space-between' }}>
                   <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
                     <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '600' }}>
-                      {count ? `${count} ${count === 1 ? 'tale' : 'tales'}` : 'No tales yet'}
+                      {count ? t(count === 1 ? '{n} tale' : '{n} tales', { n: count }) : t('No tales yet')}
                     </Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -88,7 +90,7 @@ export default function MapScreen({ navigation }) {
                       style={[theme.typography.h4, { color: '#FFFFFF', flex: 1, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 }]}
                       numberOfLines={1}
                     >
-                      {item.name}
+                      {t(item.name)}
                     </Text>
                   </View>
                 </View>

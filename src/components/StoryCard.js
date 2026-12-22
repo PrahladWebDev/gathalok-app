@@ -7,10 +7,12 @@ import PillBadge from './PillBadge';
 import Stars from './Stars';
 import { useTheme } from '../context/ThemeContext';
 import { getCategory } from '../data/categories';
+import { useT } from '../i18n';
 
 // size: 'normal' (grid card, default) | 'compact' (horizontal list row)
 export default function StoryCard({ story, size = 'normal', onPress }) {
   const theme = useTheme();
+  const t = useT();
   const styles = makeStyles(theme);
   if (!story) return null;
 
@@ -25,12 +27,12 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
           <Text style={theme.typography.h4} numberOfLines={2}>{story.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
             <Icon fa="location-dot" size={11} color={theme.colors.accent} />
-            <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{story.country}</Text>
+            <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{t(story.country)}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
             <Stars value={story.averageRating || 0} size={12} />
             <Text style={[theme.typography.small, { marginLeft: 6 }]}>
-              {story.averageRating ? story.averageRating.toFixed(1) : 'Unrated'}
+              {story.averageRating ? story.averageRating.toFixed(1) : t('Unrated')}
             </Text>
           </View>
         </View>
@@ -43,11 +45,11 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
       <View style={styles.imageWrap}>
         <Image source={{ uri: story.coverImage?.url || placeholder }} style={styles.image} contentFit="cover" cachePolicy="memory-disk" transition={200} recyclingKey={story._id} placeholder={{ blurhash: 'L6PZfSi_.AyE_3t7t7R**0o#DgR4' }} />
         {story.isFeatured ? (
-          <PillBadge label="⭐ Featured" tone="accent" style={styles.featuredBadge} />
+          <PillBadge label={`⭐ ${t('Featured')}`} tone="accent" style={styles.featuredBadge} />
         ) : null}
         {category ? (
           <View style={[styles.catBadge, { backgroundColor: category.color }]}>
-            <Text style={styles.catBadgeText}>{category.icon} {category.name}</Text>
+            <Text style={styles.catBadgeText}>{category.icon} {t(category.name)}</Text>
           </View>
         ) : null}
       </View>
@@ -55,7 +57,7 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
       <View style={styles.metaRow}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
           <Icon fa="location-dot" size={11} color={theme.colors.accent} />
-          <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{story.country}</Text>
+          <Text style={[theme.typography.caption, { marginLeft: 5 }]} numberOfLines={1}>{t(story.country)}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Icon fa="eye" solid={false} size={11} color={theme.colors.textMuted} />
@@ -73,7 +75,7 @@ export default function StoryCard({ story, size = 'normal', onPress }) {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Stars value={story.averageRating || 0} size={13} />
           <Text style={[theme.typography.small, { marginLeft: 6 }]}>
-            {story.averageRating ? story.averageRating.toFixed(1) : 'Unrated'}
+            {story.averageRating ? story.averageRating.toFixed(1) : t('Unrated')}
           </Text>
         </View>
         {story.contributor ? (

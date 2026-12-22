@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import hi from './hi';
+import { setApiLanguage } from '../api/client';
 
-// App language: English (default) or Hindi. Tales themselves are shown in the
-// language they were written in; this only changes the app's own words.
+// App language: English (default) or Hindi. It changes the app's own words, and
+// tales are shown in this language wherever a published translation exists.
 //
 //   const t = useT();
 //   <Text>{t('Bookmarks')}</Text>
@@ -17,6 +18,12 @@ export const LANGUAGES = [
 const DICTS = { hi };
 const KEY = 'gathalok_language';
 
+// For code outside React (the crash screen): the language in use right now.
+let current = 'en';
+// Set before React re-renders, so the next server request already asks for that language.
+const applyLanguage = (v) => { current = v; setApiLanguage(v); };
+export const translate = (s, vars) => fill((DICTS[current] && DICTS[current][s]) || s, vars);
+
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m)) : s);
 
 const Ctx = createContext({ lang: 'en', setLang: () => {}, t: (s, v) => fill(s, v) });
@@ -25,10 +32,11 @@ export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState('en');
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((v) => { if (v && (v === 'en' || DICTS[v])) setLangState(v); }).catch(() => {});
+    AsyncStorage.getItem(KEY).then((v) => { if (v && (v === 'en' || DICTS[v])) { applyLanguage(v); setLangState(v); } }).catch(() => {});
   }, []);
 
   const setLang = useCallback((v) => {
+    applyLanguage(v);
     setLangState(v);
     AsyncStorage.setItem(KEY, v).catch(() => {});
   }, []);

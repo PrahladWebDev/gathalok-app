@@ -35,6 +35,12 @@ export async function testConnection(url) {
 
 const api = axios.create({ timeout: 15000 });
 
+// The reader's language. Every read asks the server for tales in it (?lang=hi shows
+// the published Hindi version where there is one). A request that sets params.lang
+// itself (the tale page's own switch) or sets noLang: true (loading a tale to edit) keeps its own.
+let apiLang = 'en';
+export const setApiLanguage = (l) => { apiLang = l === 'hi' ? 'hi' : 'en'; };
+
 // AuthContext registers what to do when the session expires (clear user + toast).
 let onUnauthorized = null;
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
@@ -47,6 +53,9 @@ api.interceptors.request.use(async (config) => {
   config.baseURL = `${base}/api`;
   const token = await getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if ((config.method || 'get') === 'get' && !config.noLang && !(config.params && config.params.lang)) {
+    config.params = { ...(config.params || {}), lang: apiLang };
+  }
   return config;
 });
 

@@ -191,7 +191,7 @@ export default function SettingsScreen({ navigation }) {
       await uploadAvatar(result.assets[0]);
       toast('Avatar updated.');
     } catch (err) {
-      toast(err.message || 'Failed to upload avatar.', 'error');
+      toast(err.message || t('Failed to upload avatar.'), 'error');
     } finally {
       setUploadingAvatar(false);
     }
@@ -207,7 +207,7 @@ export default function SettingsScreen({ navigation }) {
       await updateProfile({ name: name.trim(), username: username.trim().toLowerCase(), bio: bio.trim() });
       toast('Profile updated.');
     } catch (err) {
-      toast(err.message || 'Failed to update profile.', 'error');
+      toast(err.message || t('Failed to update profile.'), 'error');
     } finally {
       setSavingProfile(false);
     }
@@ -228,7 +228,7 @@ export default function SettingsScreen({ navigation }) {
       setCurPass(''); setNewPass(''); setConfirmPass('');
       toast('Password updated.');
     } catch (err) {
-      toast(err.message || 'Failed to update password.', 'error');
+      toast(err.message || t('Failed to update password.'), 'error');
     } finally {
       setPwLoading(false);
     }
@@ -264,7 +264,7 @@ export default function SettingsScreen({ navigation }) {
                   <Icon name="camera" size={14} color={theme.colors.onAccent} />
                 </View>
               </TouchableOpacity>
-              {uploadingAvatar ? <Text style={[theme.typography.small, { marginTop: 8 }]}>Uploading…</Text> : null}
+              {uploadingAvatar ? <Text style={[theme.typography.small, { marginTop: 8 }]}>{t('Uploading…')}</Text> : null}
             </View>
 
             <Input label={t('Full Name')} value={name} onChangeText={setName} leftIcon="person-outline" />

@@ -13,6 +13,7 @@ import ErrorState from '../components/ErrorState';
 import { SkeletonList } from '../components/Skeleton';
 import { useTheme } from '../context/ThemeContext';
 import api from '../api/client';
+import { useT } from '../i18n';
 
 // Everyone the signed-in user follows — available to every account, not just contributors.
 export default function FollowingScreen({ navigation }) {
@@ -20,6 +21,7 @@ export default function FollowingScreen({ navigation }) {
   const [state, setState] = useState({ items: [], page: 0, pages: 1, status: 'loading', loadingMore: false });
   const [refreshing, setRefreshing] = useState(false);
   const reqId = useRef(0);
+  const t = useT();
 
   const fetchPage = useCallback(async (page, replace) => {
     const id = ++reqId.current;
@@ -46,7 +48,7 @@ export default function FollowingScreen({ navigation }) {
   const loadMore = () => { setState((p) => ({ ...p, loadingMore: true })); fetchPage(state.page + 1, false); };
 
   return (
-    <Screen titleNode={<MagicalTitle title="Following" subtitle="Storytellers you follow" />} scroll refreshing={refreshing} onRefresh={refresh}>
+    <Screen titleNode={<MagicalTitle title={t('Following')} subtitle={t('Storytellers you follow')} />} scroll refreshing={refreshing} onRefresh={refresh}>
       {state.status === 'loading' ? (
         <SkeletonList count={4} />
       ) : state.status === 'error' ? (
@@ -54,9 +56,9 @@ export default function FollowingScreen({ navigation }) {
       ) : state.items.length === 0 ? (
         <EmptyState
           icon="people-outline"
-          title="You're not following anyone yet"
-          subtitle="Follow contributors from a story page or the Ranks tab to see them here."
-          action={{ label: 'Browse Ranks', onPress: () => navigation.navigate('Main', { screen: 'LeaderboardTab' }) }}
+          title={t("You're not following anyone yet")}
+          subtitle={t('Follow contributors from a story page or the Ranks tab to see them here.')}
+          action={{ label: t('Browse Ranks'), onPress: () => navigation.navigate('Main', { screen: 'LeaderboardTab' }) }}
         />
       ) : (
         <>
@@ -66,7 +68,7 @@ export default function FollowingScreen({ navigation }) {
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${u.name}'s profile`}
+                accessibilityLabel={t('Open the profile of {name}', { name: u.name })}
                 onPress={() => navigation.navigate('PublicProfile', { username: u.username })}
               >
                 <View style={{
@@ -83,14 +85,14 @@ export default function FollowingScreen({ navigation }) {
                 <View style={{ flex: 1, marginLeft: 12, marginRight: 8 }}>
                   <Text style={theme.typography.h4} numberOfLines={1}>{u.name}</Text>
                   <Text style={theme.typography.caption} numberOfLines={1}>@{u.username}</Text>
-                  <PillBadge label={u.role === 'admin' ? 'Admin' : 'Contributor'} tone="accent" style={{ marginTop: 4 }} />
+                  <PillBadge label={u.role === 'admin' ? t('Admin') : t('Contributor')} tone="accent" style={{ marginTop: 4 }} />
                 </View>
               </TouchableOpacity>
               <FollowButton userId={u._id} initialFollowing={u.isFollowing} />
             </Card>
           ))}
           {state.page < state.pages ? (
-            <Button title="Load more" variant="outline" loading={state.loadingMore} onPress={loadMore} style={{ marginTop: 6 }} />
+            <Button title={t('Load more')} variant="outline" loading={state.loadingMore} onPress={loadMore} style={{ marginTop: 6 }} />
           ) : null}
         </>
       )}
